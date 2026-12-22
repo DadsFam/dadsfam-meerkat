@@ -1,0 +1,93 @@
+# What changed in DadsFam Meerkat
+
+## 1.0.0 (22 December 2026)
+
+The first release, for Fedora, Arch and Windows 10 and 11 (64-bit).
+
+**The look.** DadsFam Meerkat now looks like DadsFam Browser 3.0.0's sibling, in light and dark:
+
+- the navy window frame and address bar, with DadsFam's blue-to-violet buttons;
+- a new start page, side rail, Shield report and "Safety settings" page;
+- a new Shield panel;
+- a new "page stopped" notice. It is deep red when the page is on a scam or malware list, and DadsFam navy when it is
+  an advert or tracking address.
+
+Chromium's own tabs, address bar and menus keep their shapes: those are built into the engine, and DadsFam Meerkat
+doesn't change the engine's code.
+
+**The Shield shows what it stops, live.**
+
+- The toolbar button counts what was stopped on the page as it happens. It is green when there is nothing to stop,
+  blue with a number, red when a scam page was stopped, and grey when the Shield is off for the site.
+- The panel sorts everything into six kinds: adverts, trackers, social trackers, fingerprinters, cryptominers and scam
+  sites. It shows them for this page, today and the last 7 days, with a live list of each thing stopped: where it came
+  from, its kind, and which part of the Shield stopped it.
+- The report shows the last 7, 30 or 90 days as a chart or a table, by kind, with the names stopped most often.
+- If uBlock Origin is switched off or removed, the button turns amber and the panel says that adverts and trackers get
+  through. uBlock Origin comes back the next time DadsFam Meerkat opens.
+- A link from another program waits for uBlock Origin before it is asked for, so it is filtered from the start and
+  asked for once (a one-time sign-in link still works). Tabs from the last session are loaded again as soon as uBlock
+  Origin is ready, so what you see is filtered.
+- So are pages that load in the moment uBlock Origin reloads its lists after an update. Chromium can't hold requests
+  back meanwhile, so stock uBlock Origin leaves such a page unfiltered.
+- Safety settings says whether the Shield works in private windows, and how to switch it on where it doesn't
+  (Windows). Nothing from a private window is written down, and "off for this site" there lasts only until the private
+  windows close.
+- A block is only counted as a scam when a scam or malware list made it.
+- The numbers stay on the computer.
+
+**It keeps itself up to date.**
+
+- The engine, ungoogled-chromium, comes straight from ungoogled-chromium's own release pages on first start and with
+  every update. DadsFam never ships or hosts it.
+- Before any engine is used, DadsFam Meerkat checks it twice: against GitHub's record of the file and against
+  ungoogled-chromium's list of builds.
+- It only takes an engine that has been out for at least 24 hours and isn't on DadsFam's signed stop list.
+- It then tests that DadsFam's layer really works on that engine: all three extensions load and run, uBlock Origin
+  blocks, and DadsFam's settings apply. Only then does it switch over, keeping the previous engine to fall back on.
+- An engine that fails is held back, and the browser says so in plain words. If the engine falls more than 14 days
+  behind, the start page, the Shield and Safety settings say so, and after 21 days they say plainly that it may lack
+  security fixes. A new engine that closes straight after starting, twice, is put aside for the one before it.
+- A problem with a new uBlock Origin never holds up a new engine or DadsFam's stop list: the engine comes with the
+  uBlock Origin that works.
+- DadsFam's own updates are signed with DadsFam Meerkat's own key (Ed25519, key ID f20f9a54aaf7d2b7). DadsFam's stop
+  list also reaches the uBlock Origin in use and a DadsFam update already downloaded.
+- It looks about once a day. It follows GitHub's downloads on to GitHub's file servers, checking every step, and judges
+  each download by the file it finally gets.
+- It stays within GitHub's limit of 60 questions an hour per internet address, even in a house with several
+  computers: it reads GitHub's lists of releases first, which don't count, and only asks when something new is out.
+  When GitHub asks it to wait, it waits until the time GitHub gives.
+
+**Safer by default.**
+
+- It comes with uBlock Origin 1.78.0, its newest release, with DadsFam's changes. Their source is in
+  `third_party/ublock`.
+- AdsOff Shield DNS is always on. Safety settings says where web address lookups go, and what AdsOff's privacy policy
+  promises about them.
+- uBlock Origin now really uses DadsFam's list choice from the very first start. Before this, uBlock Origin missed
+  those settings. It starts blocking at once at every start, without restarting. No site is exempt from it.
+- The policy test page stays closed.
+- Private windows no longer say they hide things "including Google".
+
+**Windows.**
+
+- On a Windows PC outside a company domain, DuckDuckGo search and "continue where you left off" come from the engine's
+  own first start, which Windows keeps; Windows ignores them when they are set as policies.
+- Links and .html files opened from other programs arrive as they are, also with spaces, `&` or `%20` in them.
+- The taskbar groups the browser's windows under the DadsFam Meerkat icon.
+- Quiet DadsFam updates work for people whose user folder has letters outside Latin (Š, Cyrillic, Chinese and so on),
+  and a start with a link opens it at once and leaves the update for the next start.
+- The installer always uses its own folder, and the uninstaller removes only the files it put there.
+- The updater brings GitHub's root certificates, for a new PC that doesn't have them yet, and tries again when the
+  antivirus briefly holds a new file.
+- Windows' SmartScreen warns the first time, because the installer isn't signed with a paid certificate: "More info",
+  then "Run anyway". On a PC with Smart App Control switched on, Windows blocks programs that aren't signed without
+  offering that, so DadsFam Meerkat can't be used there (see the README, "Smart App Control", before switching it off).
+
+**Linux.** The "Getting DadsFam Meerkat ready" window works on every desktop (GTK 4 is now required). A DadsFam update
+that couldn't be installed says why. Removing DadsFam Meerkat also removes each person's browser cache, and engines
+kept under a different XDG_DATA_HOME.
+
+**Good to know.** Netflix, Showmax, Disney+ and Spotify's web player don't play in DadsFam Meerkat: ungoogled-chromium
+has no Widevine, the part that plays protected video and music. An engine download is 160 to 200 MB, a few times a
+month (about 1 GB a month on Windows, 0.7 GB on Linux); DadsFam Meerkat doesn't yet hold back on a metered connection.

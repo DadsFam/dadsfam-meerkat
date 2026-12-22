@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+   - distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<title>New tab</title>
+<meta name="viewport" content="width=device-width">
+<link rel="icon" href="img/meerkat-32.png">
+<link rel="stylesheet" href="look.css">
+<link rel="stylesheet" href="start.css">
+</head>
+<body>
+<nav id="corner" aria-label="Shortcuts">
+  <button type="button" id="open-rail" class="pill" title="Show the side rail with your everyday buttons (Alt+Shift+M)"><span class="glyph g-sidebar"></span>Side rail</button>
+</nav>
+<main>
+  <header>
+    <div>
+      <h1 id="hello">Welcome</h1>
+      <p id="date"></p>
+    </div>
+    <p id="clock" aria-hidden="true"></p>
+  </header>
+
+  <form id="search" role="search">
+    <span class="glyph g-search"></span>
+    <input name="q" id="q" type="text" autocomplete="off" spellcheck="false" enterkeyhint="search"
+      placeholder="Search with DuckDuckGo or type an address" aria-label="Search with DuckDuckGo or type an address">
+    <button>Search</button>
+  </form>
+
+  <section id="sites" aria-labelledby="sites-title">
+    <div class="bar">
+      <h2 id="sites-title">Your sites</h2>
+      <span id="edit-words" hidden>Drag to move. Click to change.</span>
+      <button type="button" id="reset" class="quiet" hidden>Start over</button>
+      <button type="button" id="edit" class="quiet">Edit</button>
+    </div>
+    <ul id="tiles"></ul>
+  </section>
+
+  <button type="button" id="shield" data-level="on">
+    <span class="badge"><span class="glyph g-shield-check"></span></span>
+    <span class="words"><strong id="shield-title">You're protected</strong><span id="shield-text">Adverts, trackers and scams are being blocked</span></span>
+    <span id="blocked-today" hidden><b id="shield-count">0</b><span>stopped today</span></span>
+    <span class="glyph g-chevron-right go"></span>
+  </button>
+  <p id="engine-note" role="status" hidden></p>
+</main>
+
+<dialog id="editor" aria-labelledby="editor-title">
+  <form method="dialog">
+    <h2 id="editor-title">Add a site</h2>
+    <label for="tile-title">Name</label>
+    <input id="tile-title" type="text" maxlength="40" autocomplete="off">
+    <label for="tile-url">Web address</label>
+    <input id="tile-url" type="text" maxlength="2000" autocomplete="off" spellcheck="false" inputmode="url" placeholder="example.co.za">
+    <p id="editor-error" role="alert"></p>
+    <div id="move" role="group" aria-label="Place">
+      <button type="button" class="soft" id="earlier"><span class="glyph g-back"></span>Earlier</button>
+      <button type="button" class="soft" id="later">Later<span class="glyph g-forward"></span></button>
+      <button type="button" class="danger" id="remove"><span class="glyph g-trash"></span>Remove</button>
+    </div>
+    <menu>
+      <button type="button" class="soft" id="cancel">Cancel</button>
+      <button type="submit" class="main" id="save">Save</button>
+    </menu>
+  </form>
+</dialog>
+<script type="module" src="start.js"></script>
+</body>
+</html>

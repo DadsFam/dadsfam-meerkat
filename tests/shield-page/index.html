@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+   - distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shield test page</title>
+<style>
+  body { font: 15px/1.5 system-ui, "Noto Sans", sans-serif; margin: 0; background: #f6f9ff; color: #14213d; }
+  main { max-width: 920px; margin: 0 auto; padding: 28px 24px; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  p { margin: 0 0 14px; color: #4c5d80; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #d3deef; border-radius: 12px; overflow: hidden; }
+  th, td { text-align: left; padding: 7px 12px; border-bottom: 1px solid #e3eaf6; font-size: 14px; }
+  th { background: #edf3fe; font-size: 13px; color: #4c5d80; }
+  td.addr { font-family: ui-monospace, monospace; font-size: 12.5px; overflow-wrap: anywhere; }
+  .blocked { color: #0f7a4c; font-weight: 650; }
+  .through { color: #b3263c; font-weight: 650; }
+  .fine { color: #4c5d80; font-weight: 650; }
+  iframe { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Shield test page</h1>
+  <p>This page asks for known adverts, trackers, social trackers, fingerprinters, cryptominers and a fake router-setup site, as real pages do. It runs in the test
+    container only: every address here is answered by the container's own test server, so nothing reaches the internet.</p>
+  <table>
+    <thead><tr><th>Kind</th><th>What</th><th>Address</th><th>Result</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p style="margin-top:14px" id="sum"></p>
+</main>
+<script src="/test.js"></script>
+</body>
+</html>

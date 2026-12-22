@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+   - distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<title>Shield report</title>
+<meta name="viewport" content="width=device-width">
+<link rel="icon" href="img/shield-on-32.png">
+<link rel="stylesheet" href="look.css">
+<link rel="stylesheet" href="report.css">
+</head>
+<body>
+<main>
+  <header class="top">
+    <span class="mark" aria-hidden="true"><span class="glyph g-shield-check"></span></span>
+    <div>
+      <h1>Shield report</h1>
+      <p class="lead">What Shield stopped in DadsFam Meerkat: adverts, trackers and scam sites. These numbers never leave this computer.</p>
+    </div>
+  </header>
+
+  <section class="kpis" aria-label="Totals">
+    <div class="kpi"><span class="kpi-label">Today</span><span class="kpi-value" id="k-today">0</span></div>
+    <div class="kpi"><span class="kpi-label">Last 7 days</span><span class="kpi-value" id="k-week">0</span></div>
+    <div class="kpi"><span class="kpi-label">Last 30 days</span><span class="kpi-value" id="k-month">0</span></div>
+    <div class="kpi"><span class="kpi-label" id="k-ever-label">Last 90 days</span><span class="kpi-value" id="k-ever">0</span></div>
+  </section>
+
+  <section class="card" aria-labelledby="chart-title">
+    <div class="card-head">
+      <div>
+        <h2 id="chart-title">Stopped per day</h2>
+        <p class="sub" id="chart-sub">The last 30 days. Point at a day, or move along with the arrow keys, for what it was.</p>
+      </div>
+      <div id="range" role="group" aria-label="Which days">
+        <button type="button" data-days="7" aria-pressed="false">7 days</button>
+        <button type="button" data-days="30" aria-pressed="true">30 days</button>
+        <button type="button" data-days="90" aria-pressed="false">90 days</button>
+      </div>
+    </div>
+    <div id="chart" class="chart"></div>
+    <div id="tip" class="tip" role="status" hidden></div>
+    <details class="table-view" id="table-view">
+      <summary>Show the numbers as a table</summary>
+      <div class="table-wrap" id="table-box"></div>
+    </details>
+  </section>
+
+  <div class="two">
+    <section class="card" aria-labelledby="kinds-title">
+      <h2 id="kinds-title">Last 30 days, by kind</h2>
+      <ol id="kinds" class="meters"></ol>
+      <p id="other-line" class="sub" hidden></p>
+    </section>
+    <section class="card" aria-labelledby="hosts-title">
+      <h2 id="hosts-title">Stopped most in the last 14 days</h2>
+      <table id="hosts" class="hosts"><thead><tr><th scope="col">Address</th><th scope="col">What</th><th scope="col" class="n">Times</th></tr></thead><tbody></tbody></table>
+      <p id="hosts-empty" class="empty" hidden>Nothing stopped in these days yet.</p>
+    </section>
+  </div>
+
+  <section class="card about" aria-labelledby="about-title">
+    <h2 id="about-title">About these numbers</h2>
+    <ul>
+      <li>Counted when uBlock Origin stops something a page asked for, or swaps it for a harmless stand-in, and when AdsOff Shield DNS stops a name that uBlock Origin's lists block as a whole site. Each request counts once, and a page that keeps failing in its tab counts once. Nothing is estimated.</li>
+      <li>What kind each one was comes from the lists themselves: EasyList for adverts, EasyPrivacy for trackers, and its own parts for cryptominers and fingerprinters, URLhaus and uBlock Origin's badware list for scam sites. A social tracker is a social network's address on another site's page. A fingerprinter or cryptominer the lists don't mark is counted as a tracker; what no list names is counted as "other".</li>
+      <li>Kept on this computer only: the numbers for 92 days, and for 14 days the names of the addresses that were stopped (with a page the Shield stopped from opening). The sites you visit aren't written down here, and nothing from a private window is.</li>
+    </ul>
+    <button id="clear" class="danger" type="button"><span class="glyph g-trash"></span>Clear Shield's numbers</button>
+  </section>
+</main>
+
+<dialog id="sure" aria-labelledby="sure-title">
+  <form method="dialog">
+    <h2 id="sure-title">Clear Shield's numbers?</h2>
+    <p>All the counts and stopped addresses in this report are deleted. Blocking keeps working as before.</p>
+    <menu>
+      <button value="no" class="soft">Keep them</button>
+      <button value="yes" class="danger" id="sure-yes">Clear</button>
+    </menu>
+  </form>
+</dialog>
+<script type="module" src="report.js"></script>
+</body>
+</html>

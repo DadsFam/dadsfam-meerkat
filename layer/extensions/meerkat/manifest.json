@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "DadsFam Meerkat",
+  "short_name": "Meerkat",
+  "version": "0.1.0",
+  "description": "The DadsFam start page, side rail and live Shield for DadsFam Meerkat. Counts stay on this computer.",
+  "key": "@MEERKAT_KEY@",
+  "minimum_chrome_version": "130",
+  "incognito": "spanning",
+  "icons": { "16": "img/meerkat-16.png", "32": "img/meerkat-32.png", "48": "img/meerkat-48.png", "128": "img/meerkat-128.png" },
+  "permissions": ["storage", "webRequest", "webNavigation", "tabs", "sidePanel", "favicon",
+    "management"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": {
+    "default_title": "Shield",
+    "default_popup": "shield.html",
+    "default_icon": { "16": "img/shield-clear-16.png", "24": "img/shield-clear-24.png", "32": "img/shield-clear-32.png" }
+  },
+  "chrome_url_overrides": { "newtab": "start.html" },
+  "side_panel": { "default_path": "rail.html" },
+  "commands": {
+    "_execute_action": { "suggested_key": { "default": "Alt+Shift+S" }, "description": "Open the Shield" },
+    "open-rail": { "suggested_key": { "default": "Alt+Shift+M" }, "description": "Open the side rail" }
+  },
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'" }
+}

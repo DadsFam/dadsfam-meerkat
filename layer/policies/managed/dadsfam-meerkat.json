@@ -1,0 +1,87 @@
+{
+  "GeminiSettings": 1,
+  "GeminiActOnWebSettings": 1,
+  "GeminiSparkSettings": 1,
+  "GeminiChromeFileUploadSettings": 1,
+  "AIModeSettings": 1,
+  "SearchContentSharingSettings": 1,
+  "ThirdPartyAiChatSettings": 1,
+  "SmartTabSharingSettings": 1,
+  "ChromeSuggestionsSettings": 1,
+  "HelpMeWriteSettings": 2,
+  "TabCompareSettings": 2,
+  "CreateThemesSettings": 2,
+  "AutofillGenAiSettings": 2,
+  "TryOnYouSettings": 2,
+  "VoiceTypingSettings": 2,
+  "GenAILocalFoundationalModelSettings": 1,
+  "DevToolsGenAiSettings": 2,
+  "DevToolsGoogleDeveloperProgramProfileAvailability": 2,
+  "AutomatedPasswordChangeSettings": 2,
+  "BuiltInAIAPIsEnabled": false,
+  "TranslatorAPIAllowed": false,
+  "GoogleSearchSidePanelEnabled": false,
+  "SideSearchEnabled": false,
+  "HistoryClustersVisible": false,
+  "LiveTranslateEnabled": false,
+
+  "BrowserSignin": 0,
+  "SyncDisabled": true,
+  "SigninInterceptionEnabled": false,
+
+  "MetricsReportingEnabled": false,
+  "UrlKeyedAnonymizedDataCollectionEnabled": false,
+  "UrlKeyedMetricsAllowed": false,
+  "DomainReliabilityAllowed": false,
+  "UserFeedbackAllowed": false,
+  "FeedbackSurveysEnabled": false,
+  "ChromeVariations": 2,
+  "SafeBrowsingSurveysEnabled": false,
+  "SafeBrowsingDeepScanningEnabled": false,
+  "SafeBrowsingProxiedRealTimeChecksAllowed": false,
+  "AlternateErrorPagesEnabled": false,
+  "PasswordLeakDetectionEnabled": false,
+  "SpellCheckServiceEnabled": false,
+  "TranslateEnabled": false,
+
+  "PromotionsEnabled": false,
+  "NTPCardsVisible": false,
+  "MediaRecommendationsEnabled": false,
+  "BrowserLabsEnabled": false,
+  "ShoppingListEnabled": false,
+  "HideWebStoreIcon": true,
+  "ShowAppsShortcutInBookmarkBar": false,
+  "AccessCodeCastEnabled": false,
+  "PaymentMethodQueryEnabled": false,
+  "BackgroundModeEnabled": false,
+  "NTPFooterExtensionAttributionEnabled": false,
+  "NTPFooterManagementNoticeEnabled": false,
+
+  "PolicyTestPageEnabled": false,
+
+  "DnsOverHttpsMode": "automatic",
+  "DnsOverHttpsTemplates": "https://dns.dadsfam.co.za/dns-query/shield{?dns}",
+
+  "ExtensionSettings": {
+    "@MEERKAT_ID@": { "toolbar_pin": "force_pinned" }
+  },
+
+  "3rdparty": {
+    "extensions": {
+      "fkgkibajhfbepljeaefdnfnegdcjomkh": {
+        "toOverwrite": {
+          "filterLists": [
+            "user-filters", "ublock-filters", "ublock-badware", "ublock-privacy", "ublock-quick-fixes", "ublock-unbreak",
+            "easylist", "easyprivacy", "urlhaus-1", "adguard-spyware-url", "fanboy-cookiemonster",
+            "ublock-cookies-easylist"
+          ],
+          "filters": [
+            "||accounts.google.com/gsi/iframe/select$subdocument",
+            "##div#credential_picker_container",
+            "##iframe[src*=\"accounts.google.com/gsi/iframe/select\"]"
+          ]
+        }
+      }
+    }
+  }
+}

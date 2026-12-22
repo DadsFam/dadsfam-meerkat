@@ -1,0 +1,54 @@
+#!/bin/sh
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
+# DadsFam Meerkat: starts the browser engine with the DadsFam layer.
+#
+# The engine is ungoogled-chromium, unchanged except for its words, pictures and the folder it reads its policies from
+# (/etc/dadsfam-meerkat). This script gives it its own profile folder, its own name on the desktop, and the three
+# extensions that make it Meerkat: the start page, rail and Shield; the DadsFam look; and uBlock Origin.
+
+here=$(dirname "$(readlink -f "$0")")
+data="${XDG_CONFIG_HOME:-$HOME/.config}/dadsfam-meerkat"
+ext="$here/extensions"
+for arg in "$@"; do
+    case "$arg" in --user-data-dir=*) data="${arg#--user-data-dir=}" ;; esac
+done
+
+# A new profile starts with a few settings of ours: the DadsFam look, the rail on the left, and uBlock and the Shield
+# also working in private windows. The engine's own first-run steps are skipped (they would open a page about
+# ungoogled-chromium); everything they would set is set here or by policy.
+if [ ! -e "$data/Default/Preferences" ]; then
+    mkdir -p "$data/Default" && cp "$here/first-preferences.json" "$data/Default/Preferences"
+fi
+
+# Links open through Meerkat's hold page, once uBlock Origin is ready to filter (as the packaged starter does), so a
+# page given here is asked for once, not loaded unfiltered and then again. Private windows open them as they are.
+id=$(sed -n 's/.*"meerkat": *"\([a-p]\{32\}\)".*/\1/p' "$here/meerkat.json" 2>/dev/null | head -n 1)
+for arg in "$@"; do
+    [ "$arg" = --incognito ] && id=
+done
+if [ -n "$id" ]; then
+    n=$#
+    while [ "$n" -gt 0 ]; do
+        arg=$1
+        shift
+        n=$((n - 1))
+        case "$arg" in
+            [Hh][Tt][Tt][Pp]://*|[Hh][Tt][Tt][Pp][Ss]://*) set -- "$@" "chrome-extension://$id/hold.html#$arg" ;;
+            *) set -- "$@" "$arg" ;;
+        esac
+    done
+fi
+
+# The desktop file, the window's class and the wrapper the browser uses when it restarts itself.
+export CHROME_DESKTOP=dadsfam-meerkat.desktop
+export CHROME_WRAPPER="$here/dadsfam-meerkat"
+
+exec "$here/chrome" \
+    --user-data-dir="$data" \
+    --class=dadsfam-meerkat \
+    --no-first-run \
+    --no-default-browser-check \
+    --load-extension="$ext/meerkat,$ext/look,$ext/ublock" \
+    "$@"

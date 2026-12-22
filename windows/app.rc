@@ -1,0 +1,30 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#include <winver.h>
+1 ICON "app.ico"
+1 24 "app.manifest"
+1 VERSIONINFO
+FILEVERSION MK_NUMBERS,0
+PRODUCTVERSION MK_NUMBERS,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "080904B0"
+    BEGIN
+      VALUE "CompanyName", "DadsFam"
+      VALUE "FileDescription", "DadsFam Meerkat"
+      VALUE "FileVersion", MK_TEXT
+      VALUE "InternalName", "DadsFam Meerkat"
+      VALUE "LegalCopyright", "DadsFam. Mozilla Public License 2.0"
+      VALUE "OriginalFilename", "DadsFam Meerkat.exe"
+      VALUE "ProductName", "DadsFam Meerkat"
+      VALUE "ProductVersion", MK_TEXT
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0809, 1200
+  END
+END

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<!--
+    uBlock Origin's "page blocked" notice, in DadsFam Meerkat's words and colours.
+    Copyright (C) 2015-present Raymond Hill (uBlock Origin); changes (C) DadsFam.
+    This file is part of uBlock Origin as shipped with DadsFam Meerkat and comes under the GNU General Public License
+    version 3 or later, like the rest of uBlock Origin. See DADSFAM-CHANGES.txt in this folder.
+    uBlock Origin's own script (js/document-blocked.js) still does all the work: the IDs and templates it needs are kept.
+    js/dadsfam-blocked.js only chooses the look (red when the rule comes from a scam or malware list) and opens the
+    details.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1 user-scalable=yes">
+<meta name="color-scheme" content="dark">
+<title>Page stopped</title>
+<link rel="stylesheet" href="css/document-blocked.css">
+<link rel="icon" type="image/png" href="img/icon_64.png">
+</head>
+<body class="loading">
+<main id="rootContainer">
+    <section id="card" aria-labelledby="title">
+        <div id="warningSign" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M5.7 5.7 18.3 18.3"/></svg>
+        </div>
+
+        <h1 id="title">Dangerous page stopped</h1>
+        <p class="lead" id="lead">This page is on a list of scam and malware sites. It may try to trick you into giving away a password or money, or put harmful software on your computer. DadsFam Meerkat didn't open it.</p>
+
+        <div id="actionContainer">
+            <button id="back" class="main" type="button">Go back to safety</button>
+            <button id="bye" class="main" type="button">Close this tab</button>
+            <button id="more-toggle" class="soft" type="button" aria-expanded="false" aria-controls="more">See details</button>
+        </div>
+
+        <div id="more" hidden>
+            <h2>The page</h2>
+            <div id="theURL" class="collapsed">
+                <p class="code"><span>&nbsp;</span><span id="toggleParse" class="hidden" role="button" tabindex="0"><span class="show">Show the parts of this address</span><span class="hide">Hide the parts</span></span></p>
+                <ul id="parsed"></ul>
+            </div>
+            <div id="urlskip" hidden>
+            </div>
+
+            <h2>Why it was stopped</h2>
+            <div id="why"></div>
+
+            <details id="anyway">
+                <summary>I understand the risk</summary>
+                <p id="anyway-words">Only open it if you know this page and trust it. Shield's lists are right far more often than not.</p>
+                <div class="li">
+                    <label><input type="checkbox" id="disableWarning"> Don't warn me again about this site</label>
+                </div>
+                <button id="proceed" class="soft" type="button">Open the page anyway</button>
+            </details>
+        </div>
+    </section>
+
+    <p class="foot">Shield in DadsFam Meerkat, with uBlock Origin.</p>
+</main>
+
+<template class="why">
+    <p>It is on one of Shield's lists, with this rule:</p>
+    <p class="why code">&nbsp;</p>
+</template>
+<template class="why-reason">
+    <details><summary><span></span> <span></span></summary>
+    <p>It is on one of Shield's lists, with this rule:</p>
+    <p class="why code">&nbsp;</p>
+    </details>
+</template>
+<template class="why-extra">
+    <div class="why-extra">
+        <span>The list:</span>&nbsp;
+    </div>
+</template>
+<template class="filterList">
+    <span class="filterList">
+        <a class="filterListSource" href="asset-viewer.html?url=" target="_blank"></a><!--
+     --><a class="fa-icon filterListSupport hidden" href="#" target="_blank" rel="noopener noreferrer">home</a>
+    </span>
+</template>
+
+<script src="lib/hsluv/hsluv-0.1.0.min.js"></script>
+
+<script src="js/fa-icons.js" type="module"></script>
+<script src="js/vapi.js"></script>
+<script src="js/vapi-common.js"></script>
+<script src="js/vapi-client.js"></script>
+<script src="js/i18n.js" type="module"></script>
+<script src="js/document-blocked.js" type="module"></script>
+<script src="js/dadsfam-blocked.js" type="module"></script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
+# The engine's own logos (found by their SHA-256, in chrome_100_percent.pak and chrome_200_percent.pak) and the
+# picture of ours that takes each one's place. tools/brand.py only swaps a picture when ours has exactly the same size.
+# When a new engine draws its logos again, these fingerprints stop matching and the engine keeps its own logo there
+# until this list is brought up to date (tools/brand.py prints how many it replaced).
+# Engine 159.0.8154.112:
+c29f2c754d619246062db49e4ba1c3b8e96fcce18ec4524f5ef371172af385ad meerkat-32.png
+fdbe4e892e67409252283e2eb1faa05a9be8131e4d2dbc1dcc0f5d14390be4e2 meerkat-16.png
+8a9918695448c5592ca69c103acd2a5c213240d82acef163afc9b0d92b6d280c meerkat-16.png
+5f5a8ed0484c694fd78d195b8088c131d80cfb4be96237f7ef2567b6ad5c6486 meerkat-16.png
+fd2ba439f3aad0b56b8228bc966f4f3c425a56f4c7c3e77b8a850fc7bfc93b24 wordmark-97x22.png
+655d7d7e6d0b2997a948f8ca414a71e84e7c9615df928be01c1c4ca744085b9c wordmark-97x22-dark.png
+62c749f619fed78dce8a5c1953437df1c98950656b2d04eec4783579068599a4 wordmark-171x32.png
+c7ca9560cc2f68e20fbfc733416f370515f8c36d975b42219105ceb5e8bc5b43 wordmark-171x32-dark.png
+926700351f770f2ae5d1298c75aa269da1416d1511e90a1eed07a5ac5e27e85e meerkat-64.png
+2c1d17921ced4b60a2cc6e1fd96aeb398e13547dab18537a61d3c5ad57895ccf meerkat-16.png
+b96c887b81cab8212848e999c662aeab0a823fff4d771cc8b6e81a011849dea9 meerkat-32.png
+91f827498cde94ab869a24a861eaf37a6550733ec58f452124feeedccb4596f6 wordmark-194x44.png
+23195e26c92c275e99b9c55433e5add1741af93171cdee0ef6c4013f8a6cf205 wordmark-194x44-dark.png
+5e0c309f31081c99f78cdbc6066ccc80d47b97da78e9c8e8075b89a3db9e470b wordmark-342x64.png
+06811b84f9b49e069f4e7473f0ce9d65760ffdc65fe56a69ff8fd47573635363 wordmark-342x64-dark.png

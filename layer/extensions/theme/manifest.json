@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "DadsFam Meerkat look",
+  "version": "0.1.0",
+  "description": "The DadsFam navy for DadsFam Meerkat's tabs, toolbar and address bar, as in DadsFam Browser.",
+  "key": "@THEME_KEY@",
+  "icons": { "48": "meerkat-48.png", "128": "meerkat-128.png" },
+  "theme": {
+    "colors": {
+      "frame": [14, 24, 56],
+      "frame_inactive": [24, 33, 66],
+      "frame_incognito": [26, 18, 56],
+      "frame_incognito_inactive": [38, 28, 76],
+      "background_tab": [14, 24, 56],
+      "background_tab_inactive": [24, 33, 66],
+      "background_tab_incognito": [26, 18, 56],
+      "background_tab_incognito_inactive": [38, 28, 76],
+      "toolbar": [28, 38, 85],
+      "tab_text": [238, 241, 255],
+      "tab_background_text": [179, 189, 227],
+      "tab_background_text_inactive": [140, 150, 190],
+      "tab_background_text_incognito": [195, 183, 230],
+      "tab_background_text_incognito_inactive": [160, 148, 200],
+      "bookmark_text": [226, 232, 252],
+      "toolbar_text": [238, 241, 255],
+      "toolbar_button_icon": [201, 211, 255],
+      "omnibox_background": [42, 54, 112],
+      "omnibox_text": [238, 241, 255],
+      "ntp_background": [11, 15, 30],
+      "ntp_text": [232, 236, 250],
+      "ntp_link": [169, 187, 255]
+    },
+    "tints": {
+      "buttons": [0.63, 0.6, 0.86]
+    },
+    "properties": {
+      "ntp_background_alignment": "bottom"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
+# A throwaway Fedora desktop for trying DadsFam Meerkat: a private X screen, a window manager, screenshots,
+# and tools to record which addresses are looked up. Nothing from it ends up in the browser.
+#   podman build -t localhost/meerkat-test -f tests/Containerfile tests
+# Start it with --init (see README.md, "Testing"): every test starts browsers, and without an init the finished ones are
+# never cleaned up, until the container runs out of room for processes.
+FROM registry.fedoraproject.org/fedora:latest
+RUN dnf -y install --setopt=install_weak_deps=False \
+      xorg-x11-server-Xvfb openbox picom xdotool xprop xwininfo xdpyinfo ImageMagick librsvg2-tools \
+      dbus-daemon dbus-x11 dbus-tools \
+      nss nspr atk at-spi2-atk at-spi2-core cups-libs libdrm mesa-libgbm mesa-dri-drivers libxkbcommon libXcomposite \
+      libXdamage libXfixes libXrandr libXext libX11 libxcb alsa-lib pango cairo gtk3 expat systemd-libs \
+      libxshmfence vulkan-loader \
+      google-noto-sans-fonts google-noto-sans-mono-fonts google-noto-emoji-fonts dejavu-sans-fonts liberation-sans-fonts \
+      tcpdump wireshark-cli bind-utils python3 procps-ng psmisc file which unzip zip openssl xz curl \
+      sway grim \
+    && dnf clean all \
+    && useradd -m -u 1000 person

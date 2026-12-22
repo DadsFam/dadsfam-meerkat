@@ -1,0 +1,129 @@
+DadsFam Meerkat
+===============
+
+DadsFam Meerkat is a DadsFam browser built on ungoogled-chromium, which is the
+Chromium open source browser engine with Google's online services taken out.
+
+The engine is not in DadsFam Meerkat's packages and is never on DadsFam's
+servers. When DadsFam Meerkat first starts, and for every engine update, it
+downloads ungoogled-chromium's own ready-made build for the computer (Linux:
+ungoogled-chromium-portablelinux; Windows: ungoogled-chromium-windows) from
+ungoogled-chromium's release pages on GitHub, checks it (see README.md) and
+keeps it in the person's own folder. DadsFam does not compile or change the
+engine's code. It replaces some of the engine's interface words and pictures
+with its own, changes the place the engine reads its settings from
+(/etc/dadsfam-meerkat on Linux, HKEY_CURRENT_USER\SOFTWARE\DadsFam\Meerkat\P on
+Windows), and adds three extensions: DadsFam's start page, side rail and
+Shield; DadsFam's look; and uBlock Origin.
+
+DadsFam is not part of, or endorsed by, Google, the Chromium project, the
+ungoogled-chromium project or uBlock Origin. "Chromium" and "Chrome" are not
+used in DadsFam Meerkat's name or logo.
+
+The engine
+----------
+Chromium: Copyright The Chromium Authors, BSD 3-Clause licence, with many
+other open source parts listed on the browser's chrome://credits page.
+https://www.chromium.org/
+ungoogled-chromium and its builds: Copyright The ungoogled-chromium Authors,
+BSD 3-Clause licence.
+https://github.com/ungoogled-software/ungoogled-chromium
+https://github.com/ungoogled-software/ungoogled-chromium-portablelinux
+https://github.com/ungoogled-software/ungoogled-chromium-windows
+
+uBlock Origin
+-------------
+uBlock Origin: Copyright Raymond Hill and contributors, GNU General Public
+License version 3 (GPLv3). https://github.com/gorhill/uBlock
+DadsFam Meerkat ships the file uBlock Origin's author publishes, with these
+changes, each listed with its date in DADSFAM-CHANGES.txt in uBlock Origin's
+folder (extensions/ublock):
+- manifest.json: "update_url" taken out (DadsFam Meerkat brings new versions
+  itself) and uBlock Origin's own public key added (so its ID stays the same);
+- background.html: one line added, which loads js/dadsfam-bridge.js;
+- js/vapi-background.js: restart() starts uBlock Origin's background page
+  again instead of reloading the whole extension;
+- js/dadsfam-bridge.js (new): answers DadsFam Meerkat's own extension only (the
+  Shield's "on this site" switch, and the test every new engine has to pass),
+  makes sure uBlock Origin uses DadsFam's settings for it from its very first
+  start, and loads again the pages uBlock Origin couldn't filter (those that
+  opened before it was ready, or while it reloaded its lists);
+- document-blocked.html, css/document-blocked.css (replaced) and
+  js/dadsfam-blocked.js (new): DadsFam's "page stopped" notice. uBlock
+  Origin's own script still does all the work;
+- assets/thirdparties/pgl.yoyo.org and its entry ("plowe-0") in
+  assets/assets.json: removed. That is Peter Lowe's Ad and tracking server
+  list, which is under the McRae General Public License: it forbids any use
+  that could make anybody money, so DadsFam can't pass it on (and it can't be
+  passed on under the GPLv3). DadsFam's settings never switch it on. uBlock
+  Origin's own package (the .crx file its author signed, which DadsFam Meerkat
+  keeps unchanged to check the signature) still carries it, as uBlock Origin
+  does everywhere; it isn't installed from there;
+- js/assets.js: two lines added, which take Peter Lowe's list out of the list
+  of lists uBlock Origin fetches from the web too (uBlock Origin switches on
+  any list that is new there and on by default).
+The changed and added files are under the same GPLv3. Their source is the files
+themselves, in the packages and in this project (layer/ublock,
+third_party/ublock).
+
+Block lists
+-----------
+uBlock Origin brings its own lists and keeps them up to date. DadsFam's
+settings switch on uBlock Origin's own default lists except Peter Lowe's (see
+above), and three more: AdGuard/uBO URL Tracking Protection, EasyList Cookie
+Notices and uBlock filters Cookie Notices. Each list is under its authors'
+terms, linked from uBlock Origin's list of lists: the uBlock filters lists
+(uBlockOrigin/uAssets) GPLv3; EasyList, EasyPrivacy and EasyList Cookie
+Notices GPLv3 or CC BY-SA 3.0; the Online Malicious URL Blocklist CC0 (data
+from URLhaus) and MIT (its tools); AdGuard/uBO URL Tracking Protection, kept
+in uAssets with rules from AdGuard's lists, GPLv3; the Public Suffix List, which
+uBlock Origin uses to tell sites apart, Mozilla Public License 2.0.
+
+The Shield's table of which blocked names are adverts, trackers, social
+trackers, fingerprinters, cryptominers or scam sites
+(extensions/meerkat/data/kinds.json) is made from these sources when DadsFam
+Meerkat is built:
+- EasyList and EasyPrivacy, The EasyList authors: GPLv3 or Creative Commons
+  Attribution-ShareAlike 3.0 Unported. Adverts come from EasyList; trackers,
+  cryptominers (EasyPrivacy's own cryptomining section) and fingerprinters (the
+  rules EasyPrivacy's authors mark as fingerprinting) from EasyPrivacy.
+  https://easylist.to/
+- uBlock filters - Badware risks (scam sites), uBlock Origin contributors:
+  GPLv3. https://github.com/uBlockOrigin/uAssets
+- Online Malicious URL Blocklist (scam sites), curben, with data from URLhaus
+  by abuse.ch: CC0 and MIT. https://gitlab.com/malware-filter/urlhaus-filter
+- layer/kinds/social.txt (which names belong to which social network), written
+  by DadsFam: Mozilla Public License 2.0.
+kinds.json, made from these sources, is distributed under the GNU General
+Public License version 3, which the EasyList, EasyPrivacy and uBlock Origin
+lists share and the other sources' terms allow (CC0 asks nothing; the MPL 2.0
+allows it). Nothing in it comes from Peter Lowe's list: DadsFam Meerkat 1.0.0
+as first built used that list too, and it was taken out before any release.
+
+The Windows version
+-------------------
+The Windows version also includes:
+- app/dadsfam_meerkat/github-roots.crt: eight root certificates (ISRG Root X1
+  and X2, USERTrust ECC and RSA, Sectigo Public Server Authentication E46 and
+  R46, DigiCert Global Root G2 and G3), the public certificates of the
+  authorities GitHub's sites use, copied from Mozilla's list of trusted roots
+  as Fedora ships it. They let the updater reach GitHub on a new Windows PC
+  whose own list doesn't hold them yet. Public certificates; no licence terms
+  apply to them.
+- Python, python.org's embeddable build: Copyright Python Software Foundation,
+  PSF License Agreement, with the licences of its own parts in
+  python\LICENSE.txt in DadsFam Meerkat's folder. https://www.python.org/
+- The installer is made with NSIS (Nullsoft Scriptable Install System), whose
+  parts in the installer are under the zlib/libpng licence.
+  https://nsis.sourceforge.io/
+- The starter program is built with mingw-w64, whose runtime parts in it are
+  under the Zope Public License 2.1 and MIT-style licences.
+  https://www.mingw-w64.org/
+
+DadsFam's parts
+---------------
+The DadsFam parts (the build and release tools, the starter, the updater and
+installer, the settings, the start page, the side rail, the Shield, the report,
+the safety page, the look, the icons and the artwork, and the tests) are (c)
+DadsFam and come under the Mozilla Public License 2.0, in LICENSE. The start
+page and the icons are adapted from DadsFam Browser, under the same licence.

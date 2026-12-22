@@ -1,0 +1,146 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/* The DadsFam colours and the pieces every Meerkat page shares: the Shield panel, the report, the start page, the rail
+ * and the safety page. The same family as DadsFam Browser 3.0.0: a navy frame, one blue-to-violet accent for the main
+ * button and what is chosen, round pill buttons and soft cards, in light and dark. */
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#eef1f8, #0b0f1e);
+  --card: light-dark(#ffffff, #141a2e);
+  --field: light-dark(#ffffff, #1a2240);
+  --sunk: light-dark(#f3f5fb, #10162a);
+  --text: light-dark(#161d33, #e8ecfa);
+  --muted: light-dark(#5a6480, #a3acc8);
+  --line: light-dark(rgb(26 38 82 / .12), rgb(160 178 255 / .15));
+  --hover: light-dark(rgb(70 96 230 / .08), rgb(157 177 255 / .10));
+  --accent: light-dark(#3451d1, #a9bbff);
+  --good: light-dark(#0f7a4f, #5fdcaa);
+  --good-solid: light-dark(#127a52, #1f9d6c);
+  --warn: light-dark(#8a5300, #fbcf5c);
+  --bad: light-dark(#c4271d, #ff9c94);
+  --bad-solid: #d23a2f;
+  --shade: light-dark(rgb(22 32 70 / .10), rgb(0 0 0 / .40));
+  --ring: light-dark(#7c5cff0f, #7c5cff1a);
+  --glow: light-dark(rgb(124 92 255 / .07), rgb(110 92 255 / .10));
+  --grad: linear-gradient(135deg, #3b63f0, #6a46f0);
+  --grad-hover: linear-gradient(135deg, #3455dc, #5d3be0);
+  --tint: linear-gradient(135deg, light-dark(rgb(79 124 255 / .12), rgb(79 124 255 / .22)), light-dark(rgb(124 92 255 / .12), rgb(124 92 255 / .22)));
+  /* the frame of the window, the same navy as the theme */
+  --frame: #0e1838;
+  --frame-deep: #0a1230;
+  --frame-text: #eef1ff;
+  --frame-muted: #b3bde3;
+  --frame-chip: rgb(255 255 255 / .075);
+  --frame-line: rgb(255 255 255 / .10);
+  /* charts: one series, so one hue, checked for lightness and contrast on the card */
+  --bar: light-dark(#4a63e0, #6f86f5);
+  --bar-hover: light-dark(#3a52cc, #8ea3ff);
+  --track: light-dark(#e3e7fb, #222b52);
+  --grid: light-dark(#e4e7f1, #232b47);
+  --axis: light-dark(#c3c8d9, #3a4466);
+  font: 15px/1.45 system-ui, "Noto Sans", "Segoe UI", sans-serif;
+  accent-color: var(--accent);
+}
+/* the six kinds, as in DadsFam Browser's Shield */
+[data-kind="advert"] { --kind: light-dark(#6a46f0, #b9a6ff); }
+[data-kind="tracker"] { --kind: light-dark(#3451d1, #9db1ff); }
+[data-kind="social"] { --kind: light-dark(#0b6f80, #62d5e8); }
+[data-kind="fingerprinter"] { --kind: light-dark(#8a5300, #fbcf5c); }
+[data-kind="cryptominer"] { --kind: light-dark(#94420c, #ffb27a); }
+[data-kind="scam"] { --kind: light-dark(#c4271d, #ff9c94); }
+[data-kind="other"] { --kind: light-dark(#5a6480, #a3acc8); }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+/* the engine gives every extension page its own smaller body font (75%, "Noto Sans"), so ours is set on body itself */
+body { margin: 0; background: var(--page); color: var(--text); font: 15px/1.45 system-ui, "Noto Sans", "Segoe UI", sans-serif; }
+h1, h2, h3, p { margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+button:disabled { opacity: .45; cursor: default; }
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* the glyphs: one-colour pictures that take the colour of the text around them */
+.glyph { display: inline-block; width: 20px; height: 20px; flex: none; background: currentColor;
+  -webkit-mask: var(--g) center / contain no-repeat; mask: var(--g) center / contain no-repeat; }
+.g-shield { --g: url(icons/shield.svg); }
+.g-shield-check { --g: url(icons/shield-check.svg); }
+.g-shield-alert { --g: url(icons/shield-alert.svg); }
+.g-shield-off { --g: url(icons/shield-off.svg); }
+.g-shield-solid { --g: url(icons/shield-solid.svg); }
+.g-search { --g: url(icons/search.svg); }
+.g-plus { --g: url(icons/plus.svg); }
+.g-pencil { --g: url(icons/pencil.svg); }
+.g-trash { --g: url(icons/trash.svg); }
+.g-back { --g: url(icons/back.svg); }
+.g-forward { --g: url(icons/forward.svg); }
+.g-chevron-right { --g: url(icons/chevron-right.svg); }
+.g-chevron-down { --g: url(icons/chevron-down.svg); }
+.g-home { --g: url(icons/home.svg); }
+.g-bookmarks { --g: url(icons/bookmarks.svg); }
+.g-history { --g: url(icons/history.svg); }
+.g-download { --g: url(icons/download.svg); }
+.g-key { --g: url(icons/key.svg); }
+.g-settings { --g: url(icons/settings.svg); }
+.g-block { --g: url(icons/block.svg); }
+.g-eye { --g: url(icons/eye.svg); }
+.g-eye-off { --g: url(icons/eye-off.svg); }
+.g-alert { --g: url(icons/alert.svg); }
+.g-close { --g: url(icons/close.svg); }
+.g-sidebar { --g: url(icons/sidebar.svg); }
+.g-power { --g: url(icons/power.svg); }
+.g-info { --g: url(icons/info.svg); }
+.g-clock { --g: url(icons/clock.svg); }
+.g-check { --g: url(icons/check.svg); }
+.g-check-circle { --g: url(icons/check-circle.svg); }
+.g-chart { --g: url(icons/chart.svg); }
+.g-megaphone { --g: url(icons/megaphone.svg); }
+.g-thumb-up { --g: url(icons/thumb-up.svg); }
+.g-fingerprint { --g: url(icons/fingerprint.svg); }
+.g-pickaxe { --g: url(icons/pickaxe.svg); }
+.g-hook { --g: url(icons/hook.svg); }
+.g-lock { --g: url(icons/lock.svg); }
+.g-cookie { --g: url(icons/cookie.svg); }
+.g-server { --g: url(icons/server.svg); }
+.g-sync { --g: url(icons/sync.svg); }
+.g-globe { --g: url(icons/globe.svg); }
+.g-external { --g: url(icons/external.svg); }
+.g-sparkle { --g: url(icons/sparkle.svg); }
+
+/* buttons: the main one carries the accent, the rest are quiet */
+.main {
+  background: var(--grad); color: #fff; font-weight: 650; border-radius: 14px; min-height: 44px; padding: 0 22px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+}
+.main:hover:not(:disabled) { background: var(--grad-hover); }
+.main .glyph { width: 18px; height: 18px; }
+.soft, .danger {
+  min-height: 44px; padding: 8px 18px; border-radius: 12px; background: var(--sunk); font-weight: 600;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+}
+.soft:hover:not(:disabled) { background: var(--hover); }
+.soft .glyph, .danger .glyph { width: 18px; height: 18px; }
+.danger { color: var(--bad); }
+.danger:hover { background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.quiet { color: var(--accent); font-weight: 600; min-height: 36px; padding: 4px 14px; border-radius: 10px; display: inline-flex; align-items: center; gap: 6px; }
+.quiet:hover { background: var(--hover); }
+.quiet .glyph { width: 16px; height: 16px; }
+
+/* a kind's own little tile: its picture on a soft wash of its colour */
+.kind-tile { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 10px; color: var(--kind);
+  background: color-mix(in srgb, var(--kind) 14%, transparent); }
+.kind-tile .glyph { width: 17px; height: 17px; }
+
+/* a switch, for "Shield on this site" */
+.switch { position: relative; width: 46px; height: 28px; flex: none; border-radius: 14px; background: var(--axis); transition: background .15s; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .3); transition: transform .15s; }
+.switch[aria-checked="true"] { background: var(--good-solid); }
+.switch[aria-checked="true"]::after { transform: translateX(18px); }
+@media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
+@media (forced-colors: active) {
+  .glyph { background: CanvasText; }
+  .kind-tile, .switch { border: 1px solid CanvasText; }
+  .switch[aria-checked="true"] { background: Highlight; }
+}

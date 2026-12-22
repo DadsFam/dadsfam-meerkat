@@ -1,0 +1,111 @@
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
+# Words of ours for words of the engine, written into its language packs (locales/*.pak) by tools/brand.py.
+#
+# One rule per line, four columns separated by tabs:
+#   kind    scope   what                         new words
+# kind:  name    the whole text of the resource with this name (names come from the .pak.info files next to the packs)
+#        phrase  every place where exactly these words appear
+#        regex   a Python regular expression (\1 and so on in the new words)
+#        name-less  like name, but the new words may leave out placeholders ($1...) that the engine fills in. Only for
+#                texts whose code was read and found to fill them in without counting on them (no "offsets")
+#        keep    this resource name is never changed by phrase or regex rules
+#        guard   these words are never changed by phrase or regex rules (facts and credits)
+# scope: all     every language
+#        en      English (en-US, en-GB)
+# Rules run in the order written. A name rule wins over everything else for its resource.
+# Only facts stay with the engine's maker's name: who wrote the engine, its licence and its credits.
+
+# ---------------------------------------------------------------- facts and credits that keep their names
+keep	all	IDS_ABOUT_VERSION_COMPANY_NAME
+keep	all	IDS_ABOUT_VERSION_COPYRIGHT
+guard	all	The Chromium Authors
+guard	all	Chromium open source project
+guard	all	>Chromium</a>
+guard	all	the Chromium project
+guard	all	ungoogled-chromium
+guard	all	ChromiumOS
+guard	all	Chromium OS
+
+# ---------------------------------------------------------------- the credits line under the version (chrome://version)
+name	en	IDS_VERSION_UI_LICENSE	DadsFam Meerkat is made possible by the <a target="_blank" href="$1" aria-description="$3">Chromium</a> open source project, ungoogled-chromium and other <a target="_blank" href="$2" aria-description="$3">open source software</a>.
+
+# ---------------------------------------------------------------- plain words for the menu and windows (English)
+name	en	IDS_APP_MENU_YOUR_CHROME_HEADER	Your profile
+name	en	IDS_PROFILE_MENU_PLACEHOLDER_PROFILE_NAME	You
+name	en	IDS_NTP_CUSTOMIZE_BUTTON_LABEL	Make it yours
+name	en	IDS_SIDE_PANEL_CUSTOMIZE_CHROME_TITLE	Make it yours
+name	en	IDS_SETTINGS_CUSTOMIZE_YOUR_CHROME_PROFILE	Make your profile yours
+name	en	IDS_BOOKMARKS_AND_LISTS_MENU	&Bookmarks
+name	en	IDS_CAST_SAVE_AND_SHARE_MENU	Save and share
+name	en	IDS_SETTINGS_PEOPLE	Your profile
+name	en	IDS_SETTINGS_SYNC_SYNC_AND_NON_PERSONALIZED_SERVICES	Online services
+name	en	IDS_EXTENSIONS_SUBMENU_CHROME_WEBSTORE_ITEM	Find more extensions
+name	en	IDS_OPEN_WEB_STORE_BUTTON_TEXT	Find more extensions
+name	en	IDS_SETTINGS_SPELLING_PREF_DESC	Spelling is checked on this computer only
+name	en	IDS_APP_MENU_TOOLTIP_DEFAULT_PROMPT	Menu. You can make DadsFam Meerkat your main browser here.
+name	en	IDS_APP_MENU_BUTTON_DEFAULT_PROMPT	Make DadsFam Meerkat your main browser
+
+# DadsFam sets a few safety settings with policies; say so in plain words instead of "managed by your organisation".
+# (The engine's "Learn more" link on chrome://management points at a help page that ungoogled-chromium has made
+# unreachable, so it is left out: management_ui_handler.cc fills in $1 and $2 with GetStringFUTF16 and no offsets.)
+name	en	IDS_MANAGED	Safety settings set by DadsFam
+name	en	IDS_MANAGED_WITH_HYPERLINK	DadsFam keeps a few <a href="$1">safety settings</a> locked for you
+name	en	IDS_CONTROLLED_SETTING_POLICY	DadsFam keeps this setting locked for your safety.
+name	en	IDS_OPENS_MANAGEMENT_PAGE	See which safety settings DadsFam locks
+name	en	IDS_NTP_ENTERPRISE_SHORTCUT_SUBTITLE	DadsFam keeps this setting locked for your safety
+name	en	IDS_MANAGEMENT_SUBTITLE	DadsFam keeps a few safety settings locked for you
+name	en	IDS_MANAGEMENT_SUBTITLE_BROWSER_MANAGED_AND_PROFILE_MANAGED_BY	DadsFam keeps a few safety settings locked for you, and your profile is managed by $1
+name	en	IDS_MANAGEMENT_TITLE	Settings - Safety settings
+name	en	IDS_MANAGEMENT_DIALOG_BROWSER_MANAGED	DadsFam keeps a few safety settings locked
+name-less	en	IDS_MANAGEMENT_BROWSER_NOTICE	DadsFam Meerkat keeps a few settings locked for your safety: blocking stays on, AI features and Google sign-in stay off, and nothing about your browsing is reported. The locks are part of Meerkat itself. Nobody can see your browsing or reach into your browser through them.
+name	en	IDS_POLICY_COMMAND_LINE_FLAGS_WARNING	DadsFam Meerkat starts with a few switches of its own, for its extensions and its profile folder. That is normal.
+
+# ---------------------------------------------------------------- plain words for the address bar and Settings (English)
+name	en	IDS_OMNIBOX_PLACEHOLDER_TEXT	Search $1 or type an address
+name	en	IDS_WEBUI_OMNIBOX_PLACEHOLDER_TEXT	Ask $1 or type an address
+name	en	IDS_GOOGLE_SEARCH_BOX_EMPTY_HINT_MD	Search Google or type an address
+name	en	IDS_SETTINGS_GOOGLE_SERVICES_PAGE_TITLE	Online services
+name	en	IDS_SETTINGS_NON_PERSONALIZED_SERVICES_SECTION_LABEL	Other online services
+
+# ---------------------------------------------------------------- "Incognito" is called a private window here (English)
+phrase	en	Chromium Incognito	Private windows
+phrase	en	You're Incognito	You're in a private window
+phrase	en	Close Incognito windows	Close private windows
+phrase	en	Close Incognito	Close private windows
+phrase	en	Exit Incognito mode	Leave private browsing
+phrase	en	New &Incognito window	New &private window
+phrase	en	New Incognito &tab	New private &tab
+phrase	en	&Incognito window	&private window
+regex	en	\bin Incognito mode\b	in a private window
+regex	en	\ban Incognito\b	a private
+regex	en	\b(use|about) Incognito\b	\1 private windows
+regex	en	^Incognito mode\b	Private browsing
+regex	en	\bIncognito mode\b	private browsing
+regex	en	\bIncognito ([A-Z])	Private \1
+regex	en	\bIncognito ([a-z&])	private \1
+regex	en	\bin Incognito\b	in private windows
+regex	en	\(Incognito\)	(Private)
+regex	en	&Incognito\b	&Private
+regex	en	(^|\{)Incognito\b	\1Private
+regex	en	(?<= )Incognito\b	private
+# The private window's welcome says data is still collected "by the services they use, including Google". Meerkat itself
+# talks to no Google service, so the line ends at "use"; what websites collect is still said plainly.
+regex	en	(services (?:that )?they use), including Google\.	\1.
+regex	en	^(Sites|The sites (?:that )?you visit), including Google,	\1
+
+# ---------------------------------------------------------------- the name, everywhere and in every language
+phrase	all	Chromium	DadsFam Meerkat
+phrase	all	Chrome Web Store	web store
+# "Chrome" on its own means the browser in the engine's texts ("in Chrome settings", "Update Chrome"). Proper names of
+# other things keep it: Google's own browser, the operating system, the certificate store, the business edition and
+# the old app platform. Joined words (ChromeOS, Chromebook, ChromeVox) don't match, because a letter touches "Chrome";
+# words in scripts without spaces (Chromeの設定) do.
+guard	all	Google Chrome
+guard	all	Chrome OS
+guard	all	Chrome Root
+guard	all	Chrome Enterprise
+guard	all	Chrome Remote Desktop
+guard	all	Chrome App
+regex	all	(?<![A-Za-z])Chrome(?![A-Za-z])	DadsFam Meerkat

@@ -1,0 +1,41 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/* The safety page: what Meerkat sets up and whether it works, in the report's clothes. */
+body { min-height: 100vh; font-size: 16px; line-height: 1.5; background: radial-gradient(1100px 560px at 0% 0%, var(--glow), transparent 70%), var(--page); position: relative; overflow-x: hidden; }
+body::before, body::after { content: ""; position: fixed; border-radius: 50%; pointer-events: none; border: 74px solid var(--ring); z-index: 0; }
+body::before { width: 620px; height: 620px; right: -250px; top: -290px; }
+body::after { width: 460px; height: 460px; left: -250px; bottom: -250px; border-width: 54px; }
+main { position: relative; z-index: 1; width: min(900px, 100% - 48px); margin: 0 auto; padding: clamp(24px, 6vh, 64px) 0 48px; display: grid; gap: 20px; }
+h1 { font-size: 34px; line-height: 1.2; font-weight: 650; letter-spacing: -.01em; }
+.top { display: flex; align-items: center; gap: 20px; }
+.mark { width: 64px; height: 64px; flex: none; display: grid; place-items: center; border-radius: 16px; background: var(--grad); color: #fff; box-shadow: 0 10px 24px var(--shade); }
+.mark .glyph { width: 32px; height: 32px; }
+.lead { color: var(--muted); font-size: 17px; margin-top: 4px; max-width: 64ch; }
+.card { padding: 20px 22px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 1px 2px var(--shade); }
+.card h2 { font-size: 17px; font-weight: 650; }
+.rows { list-style: none; margin: 10px 0 0; padding: 0; display: grid; }
+.rows li { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.rows li:first-child { border-top: 0; }
+.icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; color: var(--accent); background: var(--sunk); }
+.icon .glyph { width: 21px; height: 21px; }
+.words { flex: 1; display: grid; min-width: 0; }
+.words strong { font-weight: 650; }
+.words span { color: var(--muted); font-size: 14.5px; max-width: 70ch; }
+.chip { flex: none; padding: 4px 12px; border-radius: 99px; font-size: 13.5px; font-weight: 650; color: var(--muted); background: var(--sunk); white-space: nowrap; }
+[data-state="good"] .chip { color: var(--good); background: color-mix(in srgb, var(--good) 13%, transparent); }
+[data-state="warn"] .chip { color: var(--warn); background: color-mix(in srgb, var(--warn) 13%, transparent); }
+[data-state="bad"] .chip { color: var(--bad); background: color-mix(in srgb, var(--bad) 13%, transparent); }
+[data-state="good"] .icon { color: var(--good); background: color-mix(in srgb, var(--good) 13%, transparent); }
+[data-state="warn"] .icon { color: var(--warn); background: color-mix(in srgb, var(--warn) 13%, transparent); }
+[data-state="bad"] .icon { color: var(--bad); background: color-mix(in srgb, var(--bad) 13%, transparent); }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+#open-extensions { margin-top: 6px; margin-inline-start: -14px; justify-self: start; }
+#open-extensions .glyph { color: inherit; }
+[data-state="info"] .chip { color: var(--muted); }
+.about p { color: var(--muted); margin: 8px 0 10px; max-width: 80ch; }
+.about .quiet { margin-inline-start: -14px; }
+@media (max-width: 620px) { .rows li { flex-wrap: wrap; } .chip { margin-inline-start: 56px; } }
+@media (forced-colors: active) { .card { border: 1px solid CanvasText; } body::before, body::after { display: none; } }
+
+.rows .words a { color: var(--accent); }

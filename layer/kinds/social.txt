@@ -1,0 +1,20 @@
+# Social networks and the web addresses they own, for the Shield's "social trackers".
+#
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
+# A request that uBlock Origin or AdsOff Shield DNS blocked is counted as a social tracker when the address belongs to
+# one of these networks and the page that asked for it is not on the same network: a "Like" button, a pixel or a
+# share counter that follows people around other sites. On the network's own site, its blocked requests are counted
+# as adverts or trackers instead, by the lists.
+#
+# Written by DadsFam from what each company says it owns. One network a line: its name, a tab, then its addresses.
+# An address covers its subdomains too (pixel.facebook.com is under facebook.com).
+Facebook and Instagram	facebook.com facebook.net fbcdn.net fbsbx.com fb.com fb.me messenger.com instagram.com cdninstagram.com threads.net threads.com
+X (Twitter)	x.com twitter.com twimg.com t.co ads-twitter.com twttr.com
+LinkedIn	linkedin.com licdn.com lnkd.in
+Pinterest	pinterest.com pinimg.com
+TikTok	tiktok.com tiktokcdn.com tiktokcdn-us.com tiktokv.com
+Snapchat	snapchat.com sc-static.net
+Reddit	reddit.com redditstatic.com redditmedia.com redd.it
+VK	vk.com vk.ru vkontakte.ru

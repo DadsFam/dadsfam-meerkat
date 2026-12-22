@@ -1,0 +1,74 @@
+#!/bin/bash
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
+# DadsFam Meerkat starter:  dadsfam-meerkat [address...]
+#
+# The engine is ungoogled-chromium, downloaded and checked for each person (~/.local/share/dadsfam-meerkat/engines),
+# with DadsFam's layer on it: our words, pictures and policy folder (/etc/dadsfam-meerkat), the start page, rail and
+# Shield, the DadsFam look and uBlock Origin. On the very first start the "Getting DadsFam Meerkat ready" window does
+# that; after it this is the fast way in, with nothing but a look at two small files before the engine starts.
+LIB=/usr/lib/dadsfam-meerkat
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}/dadsfam-meerkat"
+PROFILE="${XDG_CONFIG_HOME:-$HOME/.config}/dadsfam-meerkat"
+for arg in "$@"; do
+  case "$arg" in --user-data-dir=*) PROFILE="${arg#--user-data-dir=}" ;; esac
+done
+
+engine() { readlink -f "$DATA/engine" 2>/dev/null; }
+ready() {
+  local e; e=$(engine)
+  [ -n "$e" ] && [ -x "$e/chrome" ] && [ "$(cat "$e/.layer-version" 2>/dev/null)" = "$(cat "$LIB/VERSION" 2>/dev/null)" ]
+}
+
+# First start, or DadsFam's layer was updated: the window does what is needed. It never starts an engine that wasn't
+# checked; if it can't get one, it says why and the browser doesn't start.
+if ! ready; then
+  python3 -I "$LIB/app/run.py" first-run
+  [ -x "$(engine)/chrome" ] || exit 1
+fi
+# The engine's own folder, not the name that points to it: an update while the browser is open changes the name, and
+# the open browser goes on with its own folder.
+ENGINE=$(engine)
+
+# The regular look for updates, while the browser is open: after it has started, at low priority, and again every few
+# hours. Only one of these runs per person: a second one hands this browser to the first and stops. (The tests turn it
+# off with DADSFAM_MEERKAT_NO_WATCH=1, so that they decide when the updater looks.)
+[ -n "${DADSFAM_MEERKAT_NO_WATCH:-}" ] ||
+  setsid -f nice -n 10 python3 -I "$LIB/app/run.py" watch "$$" </dev/null >/dev/null 2>&1
+
+# A new profile starts with a few settings of ours: the DadsFam look, the rail on the left, and uBlock and the Shield
+# also working in private windows. The engine's own first-run steps are skipped (they would open a page about
+# ungoogled-chromium); everything they would set is set here or by policy.
+if [ ! -e "$PROFILE/Default/Preferences" ]; then
+  (umask 077; mkdir -p "$PROFILE/Default") && cp "$LIB/layer/first-preferences.json" "$PROFILE/Default/Preferences"
+fi
+
+# Links from other programs, and addresses given here, open through Meerkat's hold page, which asks for them only once
+# uBlock Origin is ready to filter: a page that loaded before that would be loaded a second time, and a one-time link
+# (a sign-in or confirmation link) would be used up by the first load. Private windows open them as they are.
+id=$(sed -n 's/.*"meerkat": *"\([a-p]\{32\}\)".*/\1/p' "$LIB/layer/ids.json" 2>/dev/null | head -n 1)
+for arg in "$@"; do
+  [ "$arg" = --incognito ] && id=
+done
+args=()
+for arg in "$@"; do
+  if [ -n "$id" ] && [[ $arg =~ ^[Hh][Tt][Tt][Pp][Ss]?:// ]]; then
+    args+=("chrome-extension://$id/hold.html#$arg")
+  else
+    args+=("$arg")
+  fi
+done
+
+# Our desktop file (the window's name on Wayland and X11 is the same), and the way back in when the browser restarts.
+export CHROME_DESKTOP=dadsfam-meerkat.desktop
+export CHROME_WRAPPER=/usr/bin/dadsfam-meerkat
+ext="$ENGINE/extensions"
+exec "$ENGINE/chrome" \
+  --user-data-dir="$PROFILE" \
+  --class=dadsfam-meerkat \
+  --ozone-platform-hint=auto \
+  --no-first-run \
+  --no-default-browser-check \
+  --load-extension="$ext/meerkat,$ext/look,$ext/ublock" \
+  "${args[@]}"

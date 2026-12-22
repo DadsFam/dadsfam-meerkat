@@ -1,0 +1,129 @@
+/*
+    uBlock Origin's "page blocked" notice, in DadsFam Meerkat's colours: deep red when the rule comes from a scam or
+    malware list (as DadsFam Browser's own warning page), DadsFam navy when it is an advert or tracking address.
+    One look in light and dark, like DadsFam Browser's warning page.
+    Copyright (C) 2015-present Raymond Hill (uBlock Origin); changes (C) DadsFam.
+    Under the GNU General Public License version 3 or later, like the rest of uBlock Origin.
+*/
+:root {
+    color-scheme: dark;
+    --bg: #560e1b;
+    --bg-glow: #7a1a2b;
+    --card: #7b1b2c;
+    --card-line: rgb(255 255 255 / .16);
+    --ring: rgb(255 255 255 / .055);
+    --text: #ffffff;
+    --soft-text: rgb(255 255 255 / .86);
+    --quiet: rgb(255 255 255 / .62);
+    --code: rgb(0 0 0 / .24);
+    --host: #ffd6d0;
+    --link: #ffdcd6;
+    --pill-text: #7a1426;
+    --pill-hover: #fff1ef;
+    --soft: rgb(255 255 255 / .13);
+    --soft-hover: rgb(255 255 255 / .22);
+    font: 16px/1.5 system-ui, "Noto Sans", "Segoe UI", sans-serif;
+    accent-color: #ffffff;
+}
+body[data-look="notice"] {
+    --bg: #0e1838;
+    --bg-glow: #1d2a6b;
+    --card: #1a2765;
+    --card-line: rgb(170 186 255 / .22);
+    --ring: rgb(140 160 255 / .07);
+    --host: #cdd7ff;
+    --link: #c9d4ff;
+    --pill-text: #2d3a96;
+    --pill-hover: #eef1ff;
+}
+* { box-sizing: border-box; }
+[hidden], .hidden { display: none !important; }
+html { background: var(--bg); }
+body {
+    margin: 0; min-height: 100vh; color: var(--text); position: relative; overflow-x: hidden;
+    background: radial-gradient(1100px 760px at 78% -8%, var(--bg-glow), transparent 62%), var(--bg);
+    display: grid; place-items: center; padding: 56px 20px;
+}
+body::before, body::after {
+    content: ""; position: fixed; border-radius: 50%; pointer-events: none; border: 84px solid var(--ring); z-index: 0;
+}
+body::before { width: 700px; height: 700px; right: -260px; top: -330px; }
+body::after { width: 520px; height: 520px; left: -250px; bottom: -270px; border-width: 64px; }
+
+/* nothing shows until the look is chosen, so a calm page never flashes red or the other way round */
+body:not([data-look]) #rootContainer { visibility: hidden; }
+
+#rootContainer { position: relative; z-index: 1; width: min(700px, 100%); }
+#card {
+    background: var(--card); border: 1px solid var(--card-line); border-radius: 28px;
+    padding: 42px 46px 38px; box-shadow: 0 30px 90px rgb(0 0 0 / .36);
+}
+#warningSign { color: #fff; line-height: 0; margin-bottom: 20px; }
+h1 { font-size: 30px; line-height: 1.2; font-weight: 700; margin: 0 0 12px; letter-spacing: -.01em; }
+.lead { margin: 0 0 30px; color: var(--soft-text); font-size: 16px; line-height: 1.6; }
+.lead b { color: #fff; font-weight: 700; }
+
+#actionContainer { display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap; }
+button {
+    font: inherit; font-size: 15.5px; font-weight: 650; border-radius: 999px; padding: 11px 24px; cursor: pointer;
+    min-height: 44px; border: 1px solid transparent;
+}
+button.main { background: #fff; color: var(--pill-text); box-shadow: 0 8px 22px rgb(0 0 0 / .2); }
+button.main:hover { background: var(--pill-hover); }
+button.soft { background: var(--soft); color: #fff; border-color: rgb(255 255 255 / .2); }
+button.soft:hover { background: var(--soft-hover); }
+button:focus-visible, summary:focus-visible, a:focus-visible, #toggleParse:focus-visible, input:focus-visible {
+    outline: 3px solid rgb(255 255 255 / .75); outline-offset: 3px;
+}
+button.disabled { opacity: .55; }
+
+#more { margin-top: 30px; padding-top: 22px; border-top: 1px solid var(--card-line); }
+#more h2 { font-size: 14.5px; font-weight: 700; margin: 22px 0 8px; }
+#more h2:first-child { margin-top: 0; }
+.code {
+    font-family: ui-monospace, "Noto Sans Mono", "DejaVu Sans Mono", Consolas, monospace; font-size: 14px;
+    background: var(--code); border-radius: 12px; padding: 10px 14px; margin: 0; word-break: break-all; color: #fff;
+}
+#theURL .code b { color: var(--host); }
+#toggleParse { display: block; margin-top: 8px; color: var(--link); text-decoration: underline; cursor: pointer;
+    font: 13.5px/1.4 system-ui, "Noto Sans", "Segoe UI", sans-serif; width: fit-content; }
+#theURL.collapsed #parsed, #theURL.collapsed .hide, #theURL:not(.collapsed) .show { display: none; }
+#parsed { margin: 10px 0 0; padding-left: 20px; color: var(--soft-text); font: 13px/1.6 ui-monospace, "Noto Sans Mono", monospace;
+    word-break: break-all; }
+#parsed ul { padding-left: 18px; }
+#urlskip { margin-top: 10px; color: var(--soft-text); }
+#why p { margin: 6px 0; color: var(--soft-text); }
+#why p.code { color: #fff; }
+#why .why-extra { margin-top: 10px; color: var(--soft-text); }
+#why details summary { cursor: pointer; }
+a { color: var(--link); }
+.fa-icon { margin-inline-start: 6px; text-decoration: none; }
+.fa-icon svg { width: 1em; height: 1em; fill: currentColor; vertical-align: -.12em; }
+
+#anyway { margin-top: 24px; }
+#anyway summary { cursor: pointer; font-weight: 650; list-style: none; display: flex; align-items: center; gap: 8px; width: fit-content; }
+#anyway summary::-webkit-details-marker { display: none; }
+#anyway summary::before { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0;
+    transform: rotate(-45deg); transition: transform .15s; margin-inline-end: 2px; }
+#anyway[open] summary::before { transform: rotate(45deg); }
+#anyway p { color: var(--soft-text); margin: 10px 0; }
+#anyway label { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
+#anyway input { width: 17px; height: 17px; margin: 0; }
+#proceed { margin-top: 14px; }
+
+.foot { text-align: center; color: var(--quiet); font-size: 13px; margin: 18px 0 0; }
+
+@media (max-width: 560px) {
+    body { padding: 24px 12px; }
+    #card { padding: 28px 22px 26px; border-radius: 22px; }
+    h1 { font-size: 24px; }
+    #actionContainer { justify-content: stretch; }
+    #actionContainer button { flex: 1 1 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #anyway summary::before { transition: none; }
+}
+@media (forced-colors: active) {
+    #card { border: 1px solid CanvasText; }
+    button { border: 1px solid ButtonText; }
+}

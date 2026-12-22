@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+   - distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<title>Shield</title>
+<link rel="stylesheet" href="look.css">
+<link rel="stylesheet" href="shield.css">
+</head>
+<body>
+<header id="top" data-state="clear">
+  <span class="mark" aria-hidden="true"><span class="glyph g-shield-check" id="state-glyph"></span></span>
+  <div class="words" aria-live="polite">
+    <h1 id="state-title">You're protected</h1>
+    <p id="state-text">Adverts, trackers and scams are blocked here.</p>
+  </div>
+</header>
+
+<div id="periods" role="tablist" aria-label="Which numbers">
+  <button role="tab" id="p-page" data-period="page" aria-selected="true" tabindex="0">This page</button>
+  <button role="tab" id="p-today" data-period="today" aria-selected="false" tabindex="-1">Today</button>
+  <button role="tab" id="p-week" data-period="week" aria-selected="false" tabindex="-1">Last 7 days</button>
+</div>
+<ul id="kinds" role="tabpanel" aria-labelledby="p-page"></ul>
+<p id="other" hidden></p>
+
+<section id="live" aria-labelledby="live-title">
+  <h2 id="live-title"><span class="pulse" aria-hidden="true"></span><span id="live-words">Stopped on this page, newest first</span></h2>
+  <div class="box">
+    <ol id="list"></ol>
+    <p id="empty">Nothing stopped on this page yet.</p>
+  </div>
+</section>
+
+<section id="site" class="card">
+  <div class="words"><strong id="site-title">Shield on this site</strong><span id="site-text">Adverts, trackers and scams are blocked here.</span></div>
+  <button type="button" id="toggle" class="switch" role="switch" aria-checked="true" aria-labelledby="site-title"></button>
+</section>
+<p id="toggle-note" role="alert" hidden></p>
+<p id="engine" role="status" hidden></p>
+
+<button type="button" id="status" class="card" aria-expanded="false" aria-controls="checks" data-state="checking">
+  <span class="icon"><span class="glyph g-clock" id="status-glyph"></span></span>
+  <span class="words"><strong id="status-title">Checking…</strong><span id="status-text">Testing your connection to Shield</span></span>
+  <span class="glyph g-chevron-down more"></span>
+</button>
+<section id="checks" class="card" aria-label="How Shield is doing" hidden>
+  <p id="dns" data-state="checking"><span class="dot"></span><span class="what">AdsOff Shield DNS</span><span class="how">checking…</span></p>
+  <p id="ubo" data-state="checking"><span class="dot"></span><span class="what">uBlock Origin</span><span class="how">checking…</span></p>
+  <p id="eng" data-state="checking"><span class="dot"></span><span class="what">Engine</span><span class="how">checking…</span></p>
+  <p class="private">The numbers stay on this computer.</p>
+</section>
+
+<div id="buttons">
+  <button type="button" id="report" class="main"><span class="glyph g-chart"></span>Full report</button>
+  <button type="button" id="settings" class="soft">Settings</button>
+</div>
+<script type="module" src="shield.js"></script>
+</body>
+</html>

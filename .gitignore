@@ -1,0 +1,20 @@
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
+# build output, downloads and keys live outside the source (see README.md), but just in case:
+__pycache__/
+*.pyc
+/build/
+/out/
+/dl/
+*.pem
+*.der
+# the public halves that belong to the source, and the root certificate that checks Python's signature for Windows
+!packaging/release-key.pem
+!packaging/keys/*.der
+!packaging/windows/*.pem
+# made again by tools/release.py from uBlock Origin's signed package
+/third_party/ublock.new/
+*.crx
+*.tar.xz
+*.zip

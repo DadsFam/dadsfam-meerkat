@@ -1,0 +1,113 @@
+#!/usr/bin/python3 -I
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+"""When DadsFam Meerkat is removed from the computer: every person's downloaded engines, uBlock Origin updates and
+update notes (~/.local/share/dadsfam-meerkat, or the place that a link there names, when the person's XDG_DATA_HOME is
+elsewhere) go too, and the browser's cache (~/.cache/dadsfam-meerkat). Profiles (~/.config/dadsfam-meerkat: bookmarks,
+passwords, settings, the Shield's counts) stay, so nothing of theirs is lost if Meerkat comes back.
+
+The package manager runs this as the administrator. Each person's folders are removed as that person (the program takes
+on their identity first), so a link that somebody put in their folder can never make it remove anything that person
+couldn't remove themselves. Each person gets at most a minute: a folder that hangs (a network drive) or a person who
+stops the program can't hold up the package manager.
+
+People are found in the system's list of accounts and, for network accounts that list may not show, as the owners of
+the folders in /home."""
+import os
+import pwd
+import shutil
+import signal
+import stat
+import sys
+import time
+
+NAME = "dadsfam-meerkat"
+DEADLINE = 60.0
+
+
+def _remove(path):
+    if os.path.islink(path):
+        os.unlink(path)
+    elif os.path.isdir(path):
+        shutil.rmtree(path, ignore_errors=True)
+
+
+def _clean(user):
+    """As the person: their data folder (through the link, when it is one that names another dadsfam-meerkat folder of
+    theirs) and their cache."""
+    data = os.path.join(user.pw_dir, ".local", "share", NAME)
+    if os.path.islink(data):
+        target = os.path.realpath(data)
+        try:
+            st = os.lstat(target)
+            if (os.path.basename(target) == NAME and stat.S_ISDIR(st.st_mode) and st.st_uid == user.pw_uid
+                    and target != os.path.realpath(user.pw_dir)):
+                shutil.rmtree(target, ignore_errors=True)
+        except OSError:
+            pass
+    _remove(data)
+    _remove(os.path.join(user.pw_dir, ".cache", NAME))
+
+
+def remove_for(user):
+    pid = os.fork()
+    if pid == 0:
+        try:
+            os.setgroups([])
+            os.setgid(user.pw_gid)
+            os.setuid(user.pw_uid)
+            _clean(user)
+            os._exit(0)
+        except BaseException:
+            os._exit(1)
+    end = time.monotonic() + DEADLINE
+    while time.monotonic() < end:
+        done, status = os.waitpid(pid, os.WNOHANG)
+        if done:
+            return status == 0
+        time.sleep(0.1)
+    os.kill(pid, signal.SIGKILL)
+    os.waitpid(pid, 0)
+    print(f"DadsFam Meerkat: {user.pw_name}'s downloaded engines took too long to remove and were left "
+          f"(~{user.pw_name}/.local/share/{NAME})", file=sys.stderr)
+    return False
+
+
+def people():
+    """Every account that can have a home folder of its own: not the system's (below 1000) and not "nobody"."""
+    seen = set()
+
+    def fit(user):
+        return (user.pw_uid >= 1000 and user.pw_uid not in (65534, 4294967294) and user.pw_uid not in seen
+                and user.pw_dir.startswith("/") and os.path.realpath(user.pw_dir) != "/" and os.path.isdir(user.pw_dir))
+
+    for user in pwd.getpwall():
+        if fit(user):
+            seen.add(user.pw_uid)
+            yield user
+    try:
+        homes = os.listdir("/home")
+    except OSError:
+        homes = []
+    for name in sorted(homes):
+        try:
+            uid = os.lstat(os.path.join("/home", name)).st_uid
+            user = pwd.getpwuid(uid)
+        except (OSError, KeyError):
+            continue
+        if fit(user):
+            seen.add(user.pw_uid)
+            yield user
+
+
+def main():
+    if os.geteuid() != 0:
+        print("This runs as the administrator, when the package is removed.", file=sys.stderr)
+        return 2
+    for user in people():
+        remove_for(user)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

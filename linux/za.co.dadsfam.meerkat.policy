@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+   - distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<!-- DadsFam Meerkat asks for the administrator's password for one thing only: installing a DadsFam update that it
+     downloaded and checked. Engine updates never need it: they happen for each person, in their own folder. -->
+<policyconfig>
+  <vendor>DadsFam</vendor>
+  <vendor_url>https://www.dadsfam.co.za/</vendor_url>
+  <action id="za.co.dadsfam.meerkat.install-update">
+    <description>Install a DadsFam Meerkat update</description>
+    <message>DadsFam Meerkat needs your password to install its update. The update was checked against DadsFam's signature.</message>
+    <icon_name>dadsfam-meerkat</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/dadsfam-meerkat/install-update</annotate>
+  </action>
+</policyconfig>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+   - distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<title>Safety settings</title>
+<meta name="viewport" content="width=device-width">
+<link rel="icon" href="img/shield-on-32.png">
+<link rel="stylesheet" href="look.css">
+<link rel="stylesheet" href="safety.css">
+</head>
+<body>
+<main>
+  <header class="top">
+    <span class="mark" aria-hidden="true"><span class="glyph g-lock"></span></span>
+    <div>
+      <h1>Safety settings</h1>
+      <p class="lead">What DadsFam Meerkat does to keep you safe, in plain words, and whether it is working right now.</p>
+    </div>
+  </header>
+
+  <section class="card" aria-labelledby="always-title">
+    <h2 id="always-title">Always on</h2>
+    <ul class="rows">
+      <li id="row-dns" data-state="checking">
+        <span class="icon"><span class="glyph g-server"></span></span>
+        <span class="words"><strong>AdsOff Shield DNS</strong><span>Every web address is looked up through AdsOff Shield DNS, run by AdsOff in Johannesburg, which answers "nowhere" for known scam, malware and advert sites. AdsOff's privacy policy says these lookups aren't linked to an account, the detailed list of them is kept for no more than 24 hours, and they are never sold or used to advertise (<a href="https://www.adsoff.co.za/privacy-policy/" target="_blank" rel="noopener noreferrer">privacy policy</a>, "Our free apps"). If Shield DNS can't be reached, the computer's own lookups are used, so the web keeps working.</span></span>
+        <span class="chip" id="dns-state">Checking…</span>
+      </li>
+      <li id="row-ubo" data-state="checking">
+        <span class="icon"><span class="glyph g-shield-check"></span></span>
+        <span class="words"><strong>uBlock Origin</strong><span>Blocks adverts, trackers, cryptominers and scam pages inside pages. To let one site through, open Shield on it and use the switch.</span></span>
+        <span class="chip" id="ubo-state">Checking…</span>
+      </li>
+      <li id="row-private" data-state="checking">
+        <span class="icon"><span class="glyph g-lock"></span></span>
+        <span class="words"><strong>Shield in private windows</strong><span id="private-text">uBlock Origin and the Shield work in private windows too. Nothing from a private window is written down, and "off for this site" there is for private windows only, until they are all closed. A page that opens together with the first private window loads once before uBlock Origin is ready there, and is loaded again filtered: opened empty first (as the side rail's button does), every page is filtered from the start.</span><button type="button" class="quiet" id="open-extensions" hidden>Open Extensions<span class="glyph g-external"></span></button></span>
+        <span class="chip" id="private-state">Checking…</span>
+      </li>
+      <li data-state="good">
+        <span class="icon"><span class="glyph g-eye-off"></span></span>
+        <span class="words"><strong>Nothing goes to Google</strong><span>Built on ungoogled-chromium: no Google sign-in or sync, no usage reports, no Google AI, spelling or translation service, no promotions, and no address checks sent away. The engine's policy test page, which could change these settings, stays closed.</span></span>
+        <span class="chip">On</span>
+      </li>
+      <li id="row-updates" data-state="good">
+        <span class="icon"><span class="glyph g-sync"></span></span>
+        <span class="words"><strong>Updates by itself</strong><span id="updates-text">DadsFam Meerkat checks for a newer engine every day and only uses one that passes its checks.</span></span>
+        <span class="chip" id="updates-state">On</span>
+      </li>
+    </ul>
+  </section>
+
+  <section class="card" aria-labelledby="yours-title">
+    <h2 id="yours-title">Set for you, yours to change</h2>
+    <ul class="rows">
+      <li data-state="info">
+        <span class="icon"><span class="glyph g-lock"></span></span>
+        <span class="words"><strong>Safe connections first</strong><span>Pages open over a safe connection (https) when they can, and you are warned before a page that can't.</span></span>
+      </li>
+      <li data-state="info">
+        <span class="icon"><span class="glyph g-cookie"></span></span>
+        <span class="words"><strong>Cookies from other sites blocked</strong><span>Sites can't use cookies to follow you from one site to the next.</span></span>
+      </li>
+      <li data-state="info">
+        <span class="icon"><span class="glyph g-search"></span></span>
+        <span class="words"><strong>DuckDuckGo search</strong><span>The start page searches with DuckDuckGo, which doesn't keep a profile of you, and a new profile starts with DuckDuckGo for the address bar too. You can pick another search engine for the address bar in the browser's settings.</span><button type="button" class="quiet" id="open-search">Search settings<span class="glyph g-external"></span></button></span>
+      </li>
+      <li data-state="info">
+        <span class="icon"><span class="glyph g-key"></span></span>
+        <span class="words"><strong>Passwords on this computer</strong><span>Passwords you save stay in this browser on this computer; they are never sent anywhere.</span></span>
+      </li>
+    </ul>
+    <div class="actions">
+      <button type="button" class="main" id="open-settings"><span class="glyph g-settings"></span>Browser settings</button>
+      <button type="button" class="soft" id="open-ublock"><span class="glyph g-shield"></span>uBlock Origin's settings</button>
+    </div>
+  </section>
+
+  <section class="card about" aria-labelledby="managed-title">
+    <h2 id="managed-title">Why the browser says it is "managed"</h2>
+    <p>DadsFam Meerkat sets the safety settings above the way a company sets up its computers, as "policies". That is the only reason the browser says it is managed: no company, school or person manages this browser, and the policies report nothing to anyone. What leaves this computer because of them is the web address lookups through AdsOff Shield DNS, described at the top.</p>
+    <p id="windows-note" hidden>On Windows these settings are kept in DadsFam Meerkat's own place in your part of the Windows registry. Programs you run on this computer could change them there; DadsFam Meerkat puts DadsFam's settings back each time it starts.</p>
+    <button type="button" class="quiet" id="open-policy">Show the technical list<span class="glyph g-external"></span></button>
+  </section>
+</main>
+<script type="module" src="safety.js"></script>
+</body>
+</html>

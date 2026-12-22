@@ -1,0 +1,25 @@
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=DadsFam Meerkat
+GenericName=Web Browser
+Comment=Browse the web with the DadsFam Shield: no adverts, no trackers, no AI. Built on Chromium.
+Keywords=browser;web;internet;shield;adsoff;dadsfam;
+Exec=/usr/bin/dadsfam-meerkat %U
+Icon=dadsfam-meerkat
+Terminal=false
+StartupNotify=true
+StartupWMClass=dadsfam-meerkat
+Categories=Network;WebBrowser;
+MimeType=text/html;text/xml;application/xhtml+xml;application/pdf;image/svg+xml;x-scheme-handler/http;x-scheme-handler/https;
+Actions=new-window;new-private-window;
+
+[Desktop Action new-window]
+Name=New window
+Exec=/usr/bin/dadsfam-meerkat
+
+[Desktop Action new-private-window]
+Name=New private window
+Exec=/usr/bin/dadsfam-meerkat --incognito
