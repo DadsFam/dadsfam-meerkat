@@ -10,6 +10,8 @@
  *   "DadsFam Meerkat.exe" --prepare      only make sure an engine is ready, with the window (the installer's last step)
  *   "DadsFam Meerkat.exe" --shortcuts [--desktop]   Start menu (and desktop) shortcuts, for the installer
  *   "DadsFam Meerkat.exe" --make-default             Windows Settings at the place where the main browser is picked
+ *   "DadsFam Meerkat.exe" --clear-jumplist           take away the engine's own jump list (the update watcher, when the
+ *                                                    last window has closed)
  *   "DadsFam Meerkat.exe" --version
  *
  * The engine is ungoogled-chromium, downloaded and checked for each person by the updater (the embedded Python in
@@ -610,6 +612,27 @@ static int shortcuts(int desktop) {
   return ok;
 }
 
+/* The engine keeps its own jump list (right click on the pinned or Start menu icon) under the same taskbar name as our
+ * shortcuts (Chromium's jumplist.cc: "New window", "New Incognito window", Most visited, Recently closed). Its entries
+ * start the engine's chrome.exe directly, without the starter's --load-extension: with Meerkat closed, they would open
+ * the profile without uBlock Origin, the Shield, the start page or the update watcher, and a browser started that way
+ * would also take every later start (the extensions are read only when a browser starts). While Meerkat runs, the
+ * entries go to the running browser, which has them; so the update watcher takes the list away when the last window
+ * has closed (cli.watch), and the engine makes it again while it runs. Quietly nothing where the class isn't there
+ * (Wine). 1 when a list was taken away. */
+static int clear_jumplist(void) {
+  ICustomDestinationList *list = NULL;
+  wchar_t *id = app_id();
+  HRESULT hr;
+  if (!id) return 0;
+  if (FAILED(CoCreateInstance(&CLSID_DestinationList, NULL, CLSCTX_INPROC_SERVER, &IID_ICustomDestinationList,
+                              (void **)&list)) || !list)
+    return 0;
+  hr = ICustomDestinationList_DeleteList(list, id);
+  ICustomDestinationList_Release(list);
+  return SUCCEEDED(hr);
+}
+
 static void make_default(void) {
   if ((INT_PTR)ShellExecuteW(NULL, L"open", L"ms-settings:defaultapps?registeredAppUser=DadsFam%20Meerkat", NULL, NULL, SW_SHOWNORMAL) <= 32)
     ShellExecuteW(NULL, L"open", L"ms-settings:defaultapps", NULL, NULL, SW_SHOWNORMAL);
@@ -708,6 +731,11 @@ int WINAPI wWinMain(HINSTANCE us, HINSTANCE prev, PWSTR cmd, int show) {
   if (argc > 1 && !wcscmp(argv[1], L"--version")) { say_box(APP_NAME L" " MK_TEXT); return 0; }
   if (argc > 1 && !wcscmp(argv[1], L"--shortcuts")) return shortcuts(argc > 2 && !wcscmp(argv[2], L"--desktop")) ? 0 : 1;
   if (argc > 1 && !wcscmp(argv[1], L"--make-default")) { make_default(); return 0; }
+  if (argc > 1 && !wcscmp(argv[1], L"--clear-jumplist")) {
+    if (clear_jumplist()) note(L"the engine's jump list was taken away (Meerkat is closed)");
+    CoUninitialize();
+    return 0;
+  }
   if (argc > 1 && !wcscmp(argv[1], L"--prepare")) return (ready_engine() || prepare_with_window()) ? 0 : 1;
   /* a waiting DadsFam update is installed quietly at a plain start; a start that brings a link or file (or asks for a
    * private window) opens it now, because the installer starts the browser again without it, and the update waits for

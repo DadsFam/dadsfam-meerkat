@@ -35,9 +35,13 @@ uBlock Origin
 -------------
 uBlock Origin: Copyright Raymond Hill and contributors, GNU General Public
 License version 3 (GPLv3). https://github.com/gorhill/uBlock
-DadsFam Meerkat ships the file uBlock Origin's author publishes, with these
-changes, each listed with its date in DADSFAM-CHANGES.txt in uBlock Origin's
-folder (extensions/ublock):
+DadsFam Meerkat's package carries uBlock Origin's files from the package its
+author publishes (DadsFam's build checks its author's signature), without
+Peter Lowe's list (see below), in layer/ublock/uBlock0_VERSION.dadsfam.zip,
+whose manifest.json also holds uBlock Origin's own public key (so its ID stays
+the same). When it is put in the browser, these changes are made, each listed
+with its date in DADSFAM-CHANGES.txt in uBlock Origin's folder
+(extensions/ublock):
 - manifest.json: "update_url" taken out (DadsFam Meerkat brings new versions
   itself) and uBlock Origin's own public key added (so its ID stays the same);
 - background.html: one line added, which loads js/dadsfam-bridge.js;
@@ -51,14 +55,22 @@ folder (extensions/ublock):
 - document-blocked.html, css/document-blocked.css (replaced) and
   js/dadsfam-blocked.js (new): DadsFam's "page stopped" notice. uBlock
   Origin's own script still does all the work;
+- assets/dadsfam/dadsfam-filters.txt (new): DadsFam's own small list, the
+  three rules that stop Google's sign-in pop-ups. assets/assets.json names it
+  ("dadsfam-0") as a list read from uBlock Origin's folder only, and js/assets.js
+  keeps it in the list of lists uBlock Origin fetches from the web;
+- js/storage.js: a few lines, so that the lists a person switches on
+  themselves stay on (DadsFam's lists are switched on again at each start);
 - assets/thirdparties/pgl.yoyo.org and its entry ("plowe-0") in
   assets/assets.json: removed. That is Peter Lowe's Ad and tracking server
   list, which is under the McRae General Public License: it forbids any use
   that could make anybody money, so DadsFam can't pass it on (and it can't be
-  passed on under the GPLv3). DadsFam's settings never switch it on. uBlock
-  Origin's own package (the .crx file its author signed, which DadsFam Meerkat
-  keeps unchanged to check the signature) still carries it, as uBlock Origin
-  does everywhere; it isn't installed from there;
+  passed on under the GPLv3). DadsFam's settings never switch it on, and
+  DadsFam Meerkat's packages don't carry it. A newer uBlock Origin that
+  DadsFam Meerkat later fetches for a person comes straight from uBlock
+  Origin's own GitHub page as its author signed it (the .crx file, which still
+  carries the list, as uBlock Origin does everywhere); the copy put in the
+  browser leaves it out;
 - js/assets.js: two lines added, which take Peter Lowe's list out of the list
   of lists uBlock Origin fetches from the web too (uBlock Origin switches on
   any list that is new there and on by default).
@@ -77,7 +89,14 @@ terms, linked from uBlock Origin's list of lists: the uBlock filters lists
 Notices GPLv3 or CC BY-SA 3.0; the Online Malicious URL Blocklist CC0 (data
 from URLhaus) and MIT (its tools); AdGuard/uBO URL Tracking Protection, kept
 in uAssets with rules from AdGuard's lists, GPLv3; the Public Suffix List, which
-uBlock Origin uses to tell sites apart, Mozilla Public License 2.0.
+uBlock Origin uses to tell sites apart, Mozilla Public License 2.0. DadsFam's
+own list (the Google sign-in pop-up rules) is under the Mozilla Public License
+2.0.
+
+The Shield's copy of the Public Suffix List (extensions/meerkat/data/psl.json),
+with which it tells whether a blocked name belongs to the page's own site, is
+made from the copy inside uBlock Origin when DadsFam Meerkat is built: the
+Public Suffix List, https://publicsuffix.org/, Mozilla Public License 2.0.
 
 The Shield's table of which blocked names are adverts, trackers, social
 trackers, fingerprinters, cryptominers or scam sites

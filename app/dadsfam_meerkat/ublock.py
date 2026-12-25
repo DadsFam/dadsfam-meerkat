@@ -5,7 +5,14 @@
 New versions come from uBlock Origin's own GitHub releases (gorhill/uBlock), as the .crx file that its author signed.
 That signature has to be made by the key that uBlock Origin's ID comes from (fkgkibajhfbepljeaefdnfnegdcjomkh), the
 file has to have the checksum that GitHub gives for it, it has to be out for 24 hours and it may not be on DadsFam's
-stop list. The same changes are then made as at DadsFam's release build:
+stop list.
+
+The one that comes with the package isn't that .crx: DadsFam's build checks the .crx's signature and makes a plain
+archive of its files without Peter Lowe's list (which DadsFam can't pass on, see drop_unshareable), with uBlock's own
+public key in its manifest (bundle()). That archive is only taken from the package's own layer/ublock folder; anything
+else has to be a .crx with uBlock Origin's signature (unpack()).
+
+When it is put on an engine:
 
   - manifest.json: "update_url" out (Meerkat brings new versions itself), "key" in (uBlock's own public key, so the ID
     stays the same when the browser loads it from a folder);
@@ -15,11 +22,18 @@ stop list. The same changes are then made as at DadsFam's release build:
   - js/vapi-background.js: restart() starts uBlock's background page again instead of reloading the extension (the
     browser switches off a folder-loaded extension that reloads itself);
   - every file in the layer's ublock/replace folder replaces or adds the file with the same path: DadsFam's own
-    "Page blocked" page and its style, for example. uBlock's scripts stay as they are.
+    "Page blocked" page and its style, for example. uBlock's scripts stay as they are;
+  - DadsFam's own small list (the layer's ublock/dadsfam-filters.txt: the rules that stop Google's sign-in pop-ups),
+    as one of uBlock's built-in lists, read from the folder and never fetched from the web; DadsFam's policy switches
+    it on. The person's own filters ("My filters", and the rules "Block element" makes) are theirs: DadsFam's policy
+    doesn't touch them;
+  - js/storage.js: at each start uBlock switches DadsFam's lists on again (DadsFam's policy), and keeps on the lists
+    the person switched on themselves (stock uBlock Origin would switch those off again).
 
 Every change is listed in DADSFAM-CHANGES.txt in the folder, with the date, as uBlock Origin's licence (GPLv3, section
 5a) asks."""
 import base64
+import binascii
 import io
 import json
 import os
@@ -38,11 +52,30 @@ WAIT = 24 * 3600
 MAX_SIZE = 40 * 1000 * 1000
 # files that DadsFam's code changes; a replacement file may not take their place
 CODE_CHANGED = ("manifest.json", "background.html", "js/vapi-background.js", "js/assets.js", "js/dadsfam-bridge.js",
-                "DADSFAM-CHANGES.txt")
+                "js/storage.js", "assets/assets.json", "assets/dadsfam/dadsfam-filters.txt", "DADSFAM-CHANGES.txt")
+CRX = ".chromium.crx"
+BUNDLED = ".dadsfam.zip"
+# DadsFam's own list, as uBlock Origin's list of lists names it
+OWN_LIST = "dadsfam-0"
+OWN_LIST_FILE = "assets/dadsfam/dadsfam-filters.txt"
+OWN_LIST_ENTRY = {"content": "filters", "group": "default", "title": "DadsFam Meerkat \u2013 Google sign-in pop-ups",
+                  "contentURL": [OWN_LIST_FILE]}
 
 
 def crx_name(version):
-    return f"uBlock0_{version}.chromium.crx"
+    return f"uBlock0_{version}{CRX}"
+
+
+def bundled_name(version):
+    return f"uBlock0_{version}{BUNDLED}"
+
+
+def version_in_name(name):
+    """The version a uBlock Origin file's name says ("uBlock0_1.78.0.chromium.crx"), or None."""
+    for end in (CRX, BUNDLED):
+        if name.startswith("uBlock0_") and name.endswith(end):
+            return name[len("uBlock0_"):-len(end)]
+    return None
 
 
 class Release:
@@ -97,15 +130,72 @@ def check_file(blob, version):
     return archive, owner
 
 
-def version_of(crx_path):
+def unpack(path, package_dir=None):
+    """(archive, key): uBlock Origin's files in path as a ZIP, and the public key its ID comes from. A .crx has to be
+    signed by uBlock Origin's own key, wherever it is (the updater's downloads). The plain archive DadsFam's build makes
+    from that signed file is only taken from package_dir, the package's own layer/ublock folder (which only the
+    package's installer writes), and its manifest has to carry uBlock Origin's key."""
+    name = os.path.basename(path)
+    with open(path, "rb") as f:
+        blob = f.read()
+    if name.endswith(CRX):
+        _, _, archive, owner = crx3.check_bytes(blob, UBO_ID)
+        return archive, owner
+    if not name.endswith(BUNDLED):
+        raise ValueError(f"{name} isn't a uBlock Origin package")
+    if not package_dir or os.path.realpath(os.path.dirname(path)) != os.path.realpath(package_dir):
+        raise ValueError(f"{name}: a plain uBlock Origin archive is only taken from DadsFam Meerkat's own package")
+    man = json.loads(zipfile.ZipFile(io.BytesIO(blob)).read("manifest.json").decode("utf-8"))
+    owner = base64.b64decode(man.get("key") or "", validate=True)
+    if crx3.id_of(owner) != UBO_ID:
+        raise ValueError(f"{name} doesn't carry uBlock Origin's key")
+    return blob, owner
+
+
+def version_of(path, package_dir=None):
     try:
-        with open(crx_path, "rb") as f:
-            blob = f.read()
-        _, _, archive, _ = crx3.check_bytes(blob, UBO_ID)
+        archive, _ = unpack(path, package_dir)
         man = json.loads(zipfile.ZipFile(io.BytesIO(archive)).read("manifest.json").decode("utf-8"))
-        return man.get("version")
-    except (OSError, ValueError, KeyError, zipfile.BadZipFile):
+        v = man.get("version")
+        return v if isinstance(v, str) and v == version_in_name(os.path.basename(path)) else None
+    except (OSError, ValueError, KeyError, zipfile.BadZipFile, binascii.Error):
         return None
+
+
+def bundle(crx_blob, dest_dir):
+    """DadsFam's build: the plain archive of uBlock Origin that goes in the package, from the .crx its author signed
+    (whose signature is checked here): the same files in the same order, without Peter Lowe's list
+    (UNSHAREABLE_FILES), and with uBlock Origin's public key in manifest.json, so that its ID stays the same. Returns
+    (path, version, what was left out)."""
+    _, _, archive, owner = crx3.check_bytes(crx_blob, UBO_ID)
+    src = zipfile.ZipFile(io.BytesIO(archive))
+    man = json.loads(src.read("manifest.json").decode("utf-8"))
+    version = man.get("version")
+    if not isinstance(version, str) or util.simple_version(version) is None:
+        raise ValueError("uBlock Origin's manifest has no version that can be read")
+    man["key"] = base64.b64encode(owner).decode()
+    left_out = []
+    path = os.path.join(dest_dir, bundled_name(version))
+    with zipfile.ZipFile(path + ".new", "w") as out:
+        for info in src.infolist():
+            name = info.filename
+            if not _safe_rel(name.rstrip("/")):
+                raise ValueError(f"uBlock's package has a strange path in it: {name}")
+            if any(name == rel or name.startswith(rel + "/") for rel in UNSHAREABLE_FILES):
+                left_out.append(name)
+                continue
+            data = src.read(info)
+            if name == "manifest.json":
+                data = (json.dumps(man, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+            entry = zipfile.ZipInfo(name, date_time=info.date_time)
+            entry.external_attr = info.external_attr
+            entry.compress_type = zipfile.ZIP_STORED if name.endswith("/") else zipfile.ZIP_DEFLATED
+            out.writestr(entry, data, compresslevel=9)
+    if not left_out:
+        os.unlink(path + ".new")
+        raise ValueError("Peter Lowe's list wasn't found in uBlock Origin's package; the package has changed and needs a look")
+    os.replace(path + ".new", path)
+    return path, version, left_out
 
 
 # ------------------------------------------------------------------------------------------------ DadsFam's changes
@@ -128,6 +218,11 @@ General Public License version 3 (see LICENSE.txt in this folder). DadsFam chang
   extension, because the browser switches off a folder-loaded extension that reloads itself.
 - js/dadsfam-bridge.js also says, when DadsFam Meerkat asks, whether uBlock Origin is ready to filter, so that a link
   from another program is opened only then.
+- assets/dadsfam/dadsfam-filters.txt: new, DadsFam's own small list (the rules that stop Google's sign-in pop-ups,
+  which would otherwise sign the person in to Google on any site). assets/assets.json names it ("{own}") as a list
+  read from this folder only, and js/assets.js keeps it in the list of lists uBlock Origin fetches from the web.
+- js/storage.js: when DadsFam's policy names the lists to switch on, the lists the person switched on themselves stay
+  on as well (stock uBlock Origin would switch them off again at each start).
 {dropped}{replaced}
 Nothing else was changed. The source of every file is the file itself; DadsFam's changes are under the same GPLv3.
 """
@@ -138,10 +233,12 @@ def _safe_rel(rel):
     return not (rel.startswith("/") or ".." in parts or "" in parts or ":" in parts[0])
 
 
-def patch(crx_blob, dest, meerkat_id, layer_dir, layer_version, date, out=print):
-    """uBlock Origin from the file its author signed, with DadsFam's changes, into dest (which must not exist yet).
-    layer_dir holds ublock/dadsfam-bridge.js and ublock/replace/. Returns uBlock's version."""
-    ext_id, _, archive, owner = crx3.check_bytes(crx_blob, UBO_ID)
+def patch(package, dest, meerkat_id, layer_dir, layer_version, date, out=print):
+    """uBlock Origin from package (a .crx its author signed, or the package's own plain archive in layer_dir/ublock),
+    with DadsFam's changes, into dest (which must not exist yet). layer_dir holds ublock/dadsfam-bridge.js,
+    ublock/dadsfam-filters.txt and ublock/replace/. Returns uBlock's version."""
+    archive, owner = unpack(package, os.path.join(layer_dir, "ublock"))
+    how = "signature good" if package.endswith(CRX) else "the package's own archive"
     zf = zipfile.ZipFile(io.BytesIO(archive))
     for n in zf.namelist():
         if not _safe_rel(n.rstrip("/")) or n.startswith("/"):
@@ -151,7 +248,8 @@ def patch(crx_blob, dest, meerkat_id, layer_dir, layer_version, date, out=print)
         shutil.rmtree(tmp)
     zf.extractall(tmp)
 
-    dropped = drop_unshareable(tmp)
+    dropped = drop_unshareable(tmp, built=package.endswith(BUNDLED))
+    own_list(tmp, layer_dir)
 
     # DadsFam's replacement files first, so that the code changes below are always made to uBlock's own code
     replaced, added = [], []
@@ -201,31 +299,78 @@ def patch(crx_blob, dest, meerkat_id, layer_dir, layer_version, date, out=print)
     lines += [f"- {rel}: new, added by DadsFam." for rel in added]
     wrapped = "".join(textwrap.fill(line, 118, subsequent_indent="  ") + "\n" for line in lines)
     _write(os.path.join(tmp, "DADSFAM-CHANGES.txt"),
-           CHANGES.format(version=man["version"], date=date, layer=layer_version, replaced=wrapped,
+           CHANGES.format(version=man["version"], date=date, layer=layer_version, replaced=wrapped, own=OWN_LIST,
                           dropped="".join(textwrap.fill(line, 118, subsequent_indent="  ") + "\n" for line in dropped)))
     util.rename(tmp, dest)
-    out(f"uBlock Origin {man['version']}: signature good ({ext_id}); bridge, restart change and "
+    out(f"uBlock Origin {man['version']}: {how} ({UBO_ID}); bridge, restart change, DadsFam's list and "
         f"{len(replaced)} replaced and {len(added)} added files")
     return man["version"]
 
 
+def own_list(folder, layer_dir):
+    """DadsFam's own list in an unpacked uBlock Origin: its file, its entry in the list of lists, the same entry in
+    every list of lists uBlock fetches from the web, and the person's own lists kept on at each start (js/storage.js)."""
+    text = util.read_text(os.path.join(layer_dir, "ublock", "dadsfam-filters.txt"))
+    target = os.path.join(folder, *OWN_LIST_FILE.split("/"))
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    _write(target, text)
+    path = os.path.join(folder, "assets", "assets.json")
+    data = json.loads(util.read_text(path))
+    if OWN_LIST in data or "assets.json" not in data:
+        raise ValueError("uBlock's assets.json has changed; DadsFam's list needs a look before it can be added")
+    entry = json.dumps(OWN_LIST_ENTRY, indent="\t", ensure_ascii=False).replace("\n", "\n\t")
+    body = util.read_text(path).rstrip()
+    if not body.endswith("}"):
+        raise ValueError("uBlock's assets.json has changed; DadsFam's list needs a look before it can be added")
+    _write(path, body[:-1].rstrip() + f',\n\t"{OWN_LIST}": {entry}\n}}\n')
+    if json.loads(util.read_text(path)).get(OWN_LIST) != OWN_LIST_ENTRY:
+        raise ValueError("DadsFam's list couldn't be added to uBlock's assets.json")
+    code_path = os.path.join(folder, "js", "assets.js")
+    code = util.read_text(code_path)
+    old = "        newDict = JSON.parse(json);\n"
+    if code.count(old) != 1:
+        raise ValueError("uBlock's assets.js has changed; DadsFam's list couldn't be kept in it")
+    _write(code_path, code.replace(old, old + "        // DadsFam Meerkat: DadsFam's own list, read from this folder only\n"
+                                              f"        newDict[{json.dumps(OWN_LIST)}] = {json.dumps(OWN_LIST_ENTRY)};\n"))
+    store_path = os.path.join(folder, "js", "storage.js")
+    store = util.read_text(store_path)
+    old = "        bin.selectedFilterLists = toOverwrite.filterLists;\n"
+    if store.count(old) != 1:
+        raise ValueError("uBlock's storage.js has changed; the person's own lists couldn't be kept on")
+    unshareable = ", ".join(json.dumps(k) for k in UNSHAREABLE_LISTS)
+    _write(store_path, store.replace(old, "        " + textwrap.dedent(f"""\
+        // DadsFam Meerkat: DadsFam's lists are switched on at every start, and the lists the person switched on
+        // themselves stay on as well
+        const ownLists = (await vAPI.storage.get('selectedFilterLists') || {{}}).selectedFilterLists;
+        bin.selectedFilterLists = Array.from(new Set([
+            ...toOverwrite.filterLists,
+            ...(Array.isArray(ownLists) ? ownLists : []),
+        ])).filter(key => typeof key === 'string' && [ {unshareable} ].includes(key) === false);
+    """).replace("\n", "\n        ").rstrip(" ")))
+
+
 # Peter Lowe's list ("plowe-0") is under the McRae General Public License, which forbids any use that could make anybody
 # money. DadsFam can't pass that on under the GPLv3 (or at all, in something that may be sold or used by a business),
-# and DadsFam's settings never switch it on, so the copy of uBlock Origin that DadsFam Meerkat installs leaves it out.
-# uBlock Origin's own package, as its author signed it, still carries it.
+# and DadsFam's settings never switch it on, so neither DadsFam Meerkat's package (bundle()) nor the copy of uBlock
+# Origin it installs carries it. A newer uBlock Origin the updater fetches from uBlock's own GitHub page, as its author
+# signed it, still has it in its .crx on the person's computer; the copy put on the engine leaves it out.
 UNSHAREABLE_LISTS = ("plowe-0",)
 UNSHAREABLE_FILES = ("assets/thirdparties/pgl.yoyo.org",)
 
 
-def drop_unshareable(folder):
-    """Takes the lists above out of an unpacked uBlock Origin; returns the lines for DADSFAM-CHANGES.txt."""
+def drop_unshareable(folder, built=False):
+    """Takes the lists above out of an unpacked uBlock Origin; returns the lines for DADSFAM-CHANGES.txt. built: it
+    comes from the package's own archive, which DadsFam's build made without those files."""
     lines = []
     for rel in UNSHAREABLE_FILES:
         path = os.path.join(folder, *rel.split("/"))
         if os.path.isdir(path) and not os.path.islink(path):
             shutil.rmtree(path)
-            lines.append(f"- {rel}/: removed (Peter Lowe's list: its terms, the McRae General Public License, forbid any "
-                         "use that could make anybody money, which can't be passed on under the GPLv3).")
+        elif not built:
+            continue
+        lines.append(f"- {rel}/: removed (Peter Lowe's list: its terms, the McRae General Public License, forbid any "
+                     "use that could make anybody money, which can't be passed on under the GPLv3)"
+                     + (", when DadsFam Meerkat was built." if built else "."))
     path = os.path.join(folder, "assets", "assets.json")
     if os.path.isfile(path):
         text = util.read_text(path)

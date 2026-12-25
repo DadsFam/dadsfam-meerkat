@@ -196,8 +196,7 @@ def third_party(crx, ubo_version, date):
     tmp = dest + ".new"
     if os.path.exists(tmp):
         shutil.rmtree(tmp)
-    with open(crx, "rb") as f:
-        ublock.patch(f.read(), tmp, meerkat_id, os.path.join(ROOT, "layer"), version(), date, lambda s: None)
+    ublock.patch(crx, tmp, meerkat_id, os.path.join(ROOT, "layer"), version(), date, lambda s: None)
     if os.path.exists(dest):
         shutil.rmtree(dest)
     os.rename(tmp, dest)

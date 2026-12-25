@@ -16,14 +16,20 @@ download, and from one small table of DadsFam's own:
   social         layer/kinds/social.txt: the social networks' own addresses. The Shield only calls a block a social
                  tracker when the page that asked for it is not on that network itself.
 A name found in more than one list gets the most telling kind, in the order above. Only a rule for a whole site names
-the whole site. Scam, cryptomining and fingerprinting rules for some addresses of a site (a malware file on github.com, a
+the whole site, and only one without a limit to some kinds of requests ("$websocket", "$script"): such a rule is kept
+as a pattern for that site's addresses, or for trackers and adverts as a site with rules for some of its addresses.
+Some shared names are never called cryptominers whatever EasyPrivacy's mining part says of them (NEVER_MINER). Scam, cryptomining and fingerprinting rules for some addresses of a site (a malware file on github.com, a
 channel on youtube.com, bankofamerica.com/cookie-id.js) are kept whole, as patterns for those very addresses, so the rest
 of that site is never called a scam site or a fingerprinter. A site with tracker or advert rules for some of its
 addresses only goes in a list of its own ("tracker_part", "advert_part"): its blocks get that kind, but AdsOff Shield
 DNS failures for it don't count. Blocks that none of this can name are counted as "other".
 
-Peter Lowe's list (pgl.yoyo.org), which uBlock Origin also carries, is not used: its terms forbid any use that could
-make anybody money, which the GNU GPL this table is under doesn't allow (NOTICE.txt).
+Peter Lowe's list (pgl.yoyo.org), which uBlock Origin's own package also carries, is not used: its terms forbid any use
+that could make anybody money, which the GNU GPL this table is under doesn't allow (NOTICE.txt).
+
+    python3 -I tools/kinds.py --psl UBLOCK_FOLDER OUT.json
+        the Public Suffix List that uBlock Origin carries, made compact for the Shield (layer/extensions/meerkat/psl.js):
+        which site a name belongs to.
 """
 import json
 import os
@@ -55,6 +61,14 @@ NEVER_SCAM = ("youtube.com", "www.youtube.com", "github.com", "raw.githubusercon
               "azureedge.net", "azurewebsites.net", "firebaseapp.com", "web.app", "cdn.jsdelivr.net", "unpkg.com",
               "wixsite.com", "tinyurl.com", "bit.ly", "glitch.me", "r2.dev", "b-cdn.net")
 MINING = "easyprivacy_trackingservers_mining.txt"
+# Names EasyPrivacy's mining part blocks (some of their requests, or from other sites) that are no cryptominers:
+# Cloudflare's web analytics, and a dynamic DNS service whose names are people's own computers (a public suffix)
+NEVER_MINER = ("cloudflareinsights.com", "duckdns.org")
+# options that limit a rule to some kinds of requests: such a rule doesn't name the whole site. (A rule for a site's
+# own pages, "$doc", does: it says the site itself is one not to open.)
+TYPES = {"script", "image", "stylesheet", "css", "object", "xmlhttprequest", "xhr", "subdocument", "frame", "ping",
+         "beacon", "websocket", "webrtc", "font", "media", "other", "inline-script", "inline-font", "object-subrequest",
+         "popup", "popunder"}
 # options of rules that change a request rather than block it, or take another rule away: they say nothing of the name
 NOT_BLOCKING = {"badfilter", "redirect", "redirect-rule", "removeparam", "csp", "permissions", "header", "replace",
                 "urltransform", "uritransform", "urlskip", "cname"}
@@ -87,15 +101,26 @@ def useful(options):
     return True
 
 
+def typed(options):
+    """Whether a rule is limited to some kinds of requests (scripts, websockets...)."""
+    return any(o.strip().partition("=")[0] in TYPES for o in (options or "").split(","))
+
+
+def whole_site(line):
+    """The name a rule blocks as a whole site ("||name^" with no limit to some kinds of requests), or ""."""
+    m = FILTER.match(line.strip().lower())
+    return m.group(1) if m and useful(m.group(2)) and not typed(m.group(2)) else ""
+
+
 def names(lines):
-    """Names with a rule for the whole site, and names with rules for some of their addresses."""
+    """Names with a rule for the whole site, and names with rules for some of their addresses (or kinds of requests)."""
     whole, part = set(), set()
     for line in lines:
         line = line.strip().lower()
         m = FILTER.match(line)
         if m:
             if useful(m.group(2)):
-                whole.add(m.group(1))
+                (part if typed(m.group(2)) else whole).add(m.group(1))
             continue
         m = PART.match(line)
         if m:
@@ -211,6 +236,8 @@ def build(folder):
     mining, fingerprint = easyprivacy_parts(texts[EASYPRIVACY])
     if len(mining) < 20:
         raise SystemExit("EasyPrivacy's cryptomining part wasn't found; the list has changed and needs a look")
+    never_miner = lambda rule: any(n == rule_name(rule) or rule_name(rule).endswith("." + n) for n in NEVER_MINER)
+    mining = [rule for rule in mining if not never_miner(rule)]
     found.append(("cryptominer", "EasyPrivacy, cryptomining", *names(mining)))
     found.append(("fingerprinter", "EasyPrivacy, fingerprinting", *names(fingerprint)))
     for kind, rel in LISTS:
@@ -240,7 +267,7 @@ def build(folder):
     for kind, rules in (("scam", scam_rules), ("cryptominer", mining), ("fingerprinter", fingerprint)):
         seen = set()
         for rule in rules:
-            if not rule or FILTER.match(rule.lower()) or HOSTS.match(rule.lower()):
+            if not rule or whole_site(rule) or HOSTS.match(rule.lower()):
                 continue                      # a whole site: already in the table by its name
             if not address_rule(rule):
                 continue
@@ -261,6 +288,15 @@ def build(folder):
                 wrong.append(f"{name} (pattern {source})")
     if wrong:
         raise SystemExit("the table would call these whole sites scam sites: " + ", ".join(wrong))
+    # and these never cryptominers: not by name, nor by a pattern for their addresses
+    for n in NEVER_MINER:
+        for host in (n, "static." + n, "myhouse." + n):
+            url = f"https://{host}/beacon.min.js"
+            if lookup(whole, host) == "cryptominer" or any(
+                    line.split("\t")[0] == "cryptominer" and re.search(line.split("\t")[2], url, re.I) for line in patterns):
+                wrong.append(host)
+    if wrong:
+        raise SystemExit("the table would call these cryptominers: " + ", ".join(wrong))
     table = {k: sorted(n for n, v in whole.items() if v == k) for k in ORDER}
     for k in ("tracker", "advert"):
         table[k + "_part"] = sorted(n for n, v in some.items() if v == k)
@@ -269,7 +305,50 @@ def build(folder):
     return table, counts
 
 
+def lookup(table, host):
+    """The kind of a name, or of the nearest parent name in the table (as kinds.js looks it up)."""
+    while host:
+        if host in table:
+            return table[host]
+        host = host.partition(".")[2]
+    return ""
+
+
+def _ascii(label):
+    return label if label.isascii() else "xn--" + label.encode("punycode").decode("ascii")
+
+
+def psl(folder):
+    """The Public Suffix List uBlock Origin carries, as kinds.js's companion psl.js reads it: normal rules, wildcard
+    rules without their "*.", exception rules without their "!", in ASCII (as the browser gives names)."""
+    path = os.path.join(folder, "assets", "thirdparties", "publicsuffix.org", "list", "effective_tld_names.dat")
+    normal, wild, exceptions = set(), set(), set()
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            rule = line.strip().split()[0] if line.strip() else ""
+            if not rule or rule.startswith("//"):
+                continue
+            target = normal
+            if rule.startswith("!"):
+                target, rule = exceptions, rule[1:]
+            elif rule.startswith("*."):
+                target, rule = wild, rule[2:]
+            name = ".".join(_ascii(label) for label in rule.lower().split("."))
+            if not re.fullmatch(r"[a-z0-9_-]+(?:\.[a-z0-9_-]+)*", name):
+                raise SystemExit(f"the Public Suffix List has a rule that can't be read: {line.strip()!r}")
+            target.add(name)
+    if len(normal) < 5000 or "com" not in normal or "co.za" not in normal:
+        raise SystemExit("uBlock Origin's Public Suffix List looks wrong; it needs a look")
+    return {"normal": sorted(normal), "wild": sorted(wild), "except": sorted(exceptions)}
+
+
 def main(argv):
+    if len(argv) == 4 and argv[1] == "--psl":
+        table = psl(argv[2])
+        with open(argv[3], "w", encoding="utf-8") as f:
+            json.dump({k: "\n".join(v) for k, v in table.items()}, f, separators=(",", ":"))
+        print(" ".join(f"{k}: {len(v)}" for k, v in table.items()))
+        return 0
     if len(argv) != 3:
         print(__doc__.strip())
         return 2

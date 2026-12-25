@@ -10,7 +10,9 @@ A new profile, the local Shield test page (tests/shield-page) in a private windo
   2. "off for this site" in that private window really lets the page's adverts through there, and only there: the same
      page in a normal window is still blocked, and uBlock Origin's saved trusted list doesn't name the site;
   3. nothing from the private window is written down: Meerkat's stored numbers and names are the same before and after;
-  4. a new private window, after the first was closed, is blocked again (the switch lasted only as long as it).
+  4. a new private window, after the first was closed, is blocked again (the switch lasted only as long as it);
+  5. a private page that sends beacons as its window closes (shield-rr-1): uBlock Origin blocks them, the page did send
+     them (its beacon to the test server arrives), and still nothing is written down.
 Private windows are opened empty and then sent to the page, as the rail's button does: uBlock Origin's copy for private
 windows only starts with the first private window, and a page opened together with it is filtered only when the bridge
 loads it again (README, "Private windows").
@@ -75,8 +77,8 @@ def blocked_count(title):
 
 
 def stored():
-    return worker("chrome.storage.local.get(null).then(v => Object.fromEntries(Object.entries(v)"
-                  ".filter(([k]) => k == 'days' || k.startsWith('names'))))")
+    """Everything Meerkat keeps on disk (chrome.storage.local): its numbers by day, the names, and the rest."""
+    return worker("chrome.storage.local.get(null)")
 
 
 def open_tab(private, url=PAGE):
@@ -162,6 +164,40 @@ try:
     after2 = stored()
     check("nothing from the second private window is written down either, while the normal window's blocks were",
           bool(before2) and after2 == before2, f"stored {json.dumps(before2)[:200]}")
+
+    # 6. a private page's beacons as its window closes (shield-rr-1): nothing written down, and no state of the closed
+    # tab kept. a) the last private window closes: what Meerkat's worker hears of the beacons is watched (a listener
+    # of the test's own, beside Meerkat's), so the check says whether blocks really came after the tab was gone.
+    # b) another private window stays open, so the private windows' network lives on and the beacons really go out:
+    # the page's beacon to the test server arrives.
+    log = os.path.join(OUT, "server.log")
+    for case in ("the last private window", "a private window, another staying open"):
+        keep = open_tab(True, "about:blank") if case.startswith("a private") else None
+        w4 = open_tab(True, "about:blank")
+        time.sleep(6)
+        worker(f"chrome.tabs.update({w4['tab']}, {{url: {json.dumps(PAGE + 'beacon.html')}}})")
+        time.sleep(5)
+        worker("(() => { self.dadsfamTestSeen = []; chrome.tabs.onRemoved.addListener(id => "
+               "self.dadsfamTestSeen.push(['tab closed', id, Date.now()])); chrome.webRequest.onErrorOccurred.addListener("
+               "d => { if (d.url.includes('dadsfam=private-')) self.dadsfamTestSeen.push([d.error, d.tabId, Date.now(), "
+               "d.url.split('?')[0]]); }, { urls: ['<all_urls>'] }); return true; })()")
+        mark = len(open(log).read().splitlines()) if os.path.exists(log) else 0
+        worker(f"chrome.windows.remove({w4['id']})")
+        time.sleep(5)
+        if keep:
+            worker(f"chrome.windows.remove({keep['id']})")
+        time.sleep(13)
+        seen = worker("self.dadsfamTestSeen || []") or []
+        session = worker(f"chrome.storage.session.get('tab:{w4['tab']}')") or {}
+        after3 = stored()
+        got = open(log).read().splitlines()[mark:] if os.path.exists(log) else []
+        control = any(line.startswith("127.0.0.1/beacon-control?dadsfam=private-beacon") for line in got)
+        late = [e for e in seen if e[0] == "net::ERR_BLOCKED_BY_CLIENT"]
+        exercised = bool(late) if not keep else control
+        check(f"{case} closing while its page sends beacons: nothing written down, the closed tab's state not kept",
+              exercised and after3 == before2 and not session,
+              f"blocked beacons Meerkat heard: {late}; events: {seen}; the page's own beacon arrived: {control}; "
+              f"stored {'unchanged' if after3 == before2 else json.dumps(after3)[:300]}; session state of the tab: {session}")
 except SystemExit as e:
     check("the test ran", False, str(e))
 finally:

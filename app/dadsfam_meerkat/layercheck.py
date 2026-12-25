@@ -415,11 +415,13 @@ def _start(cmd, log, env, prefix=()):
                                     startupinfo=info, creationflags=0x08000000)
         else:
             import fcntl
-            # numbers above 9 first, so that putting them at 3 and 4 can't overwrite one of them
+            # numbers above 9 first, so that putting them at 3 and 4 can't overwrite one of them; bash (which both
+            # packages need) moves them, as /bin/sh may be dash, which takes only one-digit numbers there
             high = [fcntl.fcntl(fd, fcntl.F_DUPFD, 10) for fd in (to_engine_r, from_engine_w)]
             try:
-                shell = f'exec "$0" "$@" 3<&{high[0]} 4>&{high[1]} {high[0]}<&- {high[1]}>&-'
-                proc = subprocess.Popen([*prefix, "/bin/sh", "-c", shell, cmd[0], *cmd[1:], "--remote-debugging-pipe"],
+                shell = 'r=$1 w=$2; shift 2; exec 3<&"$r" 4>&"$w" {r}<&- {w}>&- && exec "$@"'
+                proc = subprocess.Popen([*prefix, BASH, "-c", shell, "dadsfam-meerkat-test", str(high[0]), str(high[1]),
+                                         *cmd, "--remote-debugging-pipe"],
                                         stdout=log, stderr=log, stdin=subprocess.DEVNULL, env=env,
                                         pass_fds=tuple(high), start_new_session=True)
             finally:
@@ -475,6 +477,93 @@ def _no_network():
     return prefix if ok else []
 
 
+BASH = "/bin/bash"
+POLICY_DIR = "/etc/dadsfam-meerkat"        # the engine's policy place on Linux (brand.PATHS)
+OWN = "dadsfam-meerkat.json"
+# Run as "root" of a user namespace of its own (only there, and only to bind the folder), then, in a user namespace
+# inside that one, as the person's own user number again, with no capabilities: the engine's sandbox works as usual.
+_ISOLATE = ('f=$1 u=$2 g=$3 x=$4; shift 4; mount --bind "$f" ' + POLICY_DIR + ' || exit 97; '
+            'exec "$x" --map-user="$u" --map-group="$g" -- "$@"')
+
+
+class Isolation:
+    """Linux: the start test's own namespaces. No network, and the engine's policy place (/etc/dadsfam-meerkat) is a
+    folder of the test's own that holds only DadsFam's managed and recommended files, bound over it in a mount
+    namespace nobody else sees. An administrator's own policy files there (local.json: DevTools or chrome:// pages
+    switched off, Shield DNS off) then can't make an engine fail the test; the browser itself still reads them.
+    .prefix is None where this can't be set up (no unprivileged user namespaces, an unshare older than util-linux
+    2.38, no policy place): the test then runs as before, with what is in /etc/dadsfam-meerkat, and
+    admin_files() names what an administrator added there."""
+
+    def __init__(self, layer_dir):
+        self.prefix, self.folder = None, None
+        unshare = shutil.which("unshare")
+        if WINDOWS or not unshare or not os.path.isdir(POLICY_DIR) or not os.path.isfile(BASH):
+            return
+        self.folder = tempfile.mkdtemp(prefix="dadsfam-meerkat-policies-")
+        try:
+            for level in ("managed", "recommended"):
+                os.makedirs(os.path.join(self.folder, level))
+                src = os.path.join(layer_dir, "policies", level, OWN)
+                if os.path.isfile(src):
+                    shutil.copyfile(src, os.path.join(self.folder, level, OWN))
+                    os.chmod(os.path.join(self.folder, level, OWN), 0o644)
+            os.chmod(self.folder, 0o755)
+            prefix = [unshare, "--map-root-user", "--mount", "--net", "--", BASH, "-c", _ISOLATE,
+                      "dadsfam-meerkat-test", self.folder, str(os.getuid()), str(os.getgid()), unshare]
+            probe = 'test "$(id -u)" = "$1" && test -f ' + POLICY_DIR + '/managed/' + OWN + ' && test "$(ls -A ' \
+                    + POLICY_DIR + '/managed)" = ' + OWN
+            r = subprocess.run(prefix + [BASH, "-c", probe, "probe", str(os.getuid())], capture_output=True,
+                               timeout=15, stdin=subprocess.DEVNULL)
+            if r.returncode == 0:
+                self.prefix = prefix
+        except (OSError, subprocess.SubprocessError):
+            pass
+        if self.prefix is None:
+            self.close()
+
+    def close(self):
+        if self.folder:
+            shutil.rmtree(self.folder, ignore_errors=True)
+            self.folder = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+
+def admin_files(layer_dir):
+    """What an administrator put in the engine's policy place, besides DadsFam's own files (or DadsFam's own file,
+    changed): files on Linux, DadsFam's policy key under HKEY_LOCAL_MACHINE on Windows (it wins over the person's)."""
+    if WINDOWS:
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, "SOFTWARE\\DadsFam\\Meerkat\\P"):
+                return ["HKEY_LOCAL_MACHINE\\SOFTWARE\\DadsFam\\Meerkat\\P"]
+        except OSError:
+            return []
+    out = []
+    for level in ("managed", "recommended"):
+        d = os.path.join(POLICY_DIR, level)
+        try:
+            names = sorted(os.listdir(d))
+        except OSError:
+            continue
+        for n in names:
+            path = os.path.join(d, n)
+            if n == OWN:
+                try:
+                    with open(path, "rb") as a, open(os.path.join(layer_dir, "policies", level, OWN), "rb") as b:
+                        if a.read(1 << 20) == b.read(1 << 20):
+                            continue
+                except OSError:
+                    pass
+            out.append(path)
+    return out
+
+
 def read_policies(*files):
     """The policies DadsFam sets, from its policy files (managed and recommended): {name: value}."""
     out = {}
@@ -485,13 +574,15 @@ def read_policies(*files):
     return out
 
 
-def check(exe, extensions, ids, policies, first_prefs=None, extra=(), timeout=90, probe=None, essential=ESSENTIAL):
+def check(exe, extensions, ids, policies, first_prefs=None, extra=(), timeout=90, probe=None, essential=ESSENTIAL,
+          prefix=None):
     """(True, "n.n s") when DadsFam's layer works on the engine at exe, else (False, the reason in plain words).
     extensions: {"meerkat": folder, "look": folder, "ublock": folder}; ids: {"meerkat": id, "look": id};
     policies: {name: value} as DadsFam sets them (see read_policies); first_prefs: the Preferences a new profile starts
     with (already filled in), or None. probe, if given, is called with what was found (for the log and DadsFam's
     tests): uBlock Origin's answer, the advert addresses it stopped, the policies the engine refused that aren't
-    essential, and where the policy test page went. essential: the policies that must be applied without an error."""
+    essential, and where the policy test page went. essential: the policies that must be applied without an error.
+    prefix: what the engine is started inside (Isolation.prefix); by default a network namespace of its own."""
     started = time.monotonic()
     profile = tempfile.mkdtemp(prefix="dadsfam-meerkat-layertest-")
     proc = cdp = None
@@ -508,7 +599,7 @@ def check(exe, extensions, ids, policies, first_prefs=None, extra=(), timeout=90
         # crash reports, if any, go in the throwaway profile (Linux: Chromium's config folder), never ~/.config/chromium
         env = dict(os.environ, CHROME_CONFIG_HOME=profile)
         with open(log_path, "wb") as log:
-            proc, cdp = _start(cmd, log, env, _no_network())
+            proc, cdp = _start(cmd, log, env, _no_network() if prefix is None else prefix)
 
         def answers():
             if proc.poll() is not None:

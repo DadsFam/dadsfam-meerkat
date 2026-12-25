@@ -14,9 +14,12 @@
  *    of them can name is counted as "other", never guessed.
  *
  * Nothing leaves the computer. Each day's numbers are kept for 92 days, and the names of what was stopped for 14 days;
- * the names of the sites themselves aren't kept (a block on a page's own site is counted, without its name). Nothing
- * from a private window is ever written down: its counts live in memory only, for the panel, and are gone with it. The
- * live list of a tab, and the name of the page it belongs to, live in memory only and are gone when the browser closes.
+ * the names of the sites themselves aren't kept (a block on a page's own site, by its registrable domain, is counted
+ * without its name). Nothing from a private window is ever written down: its counts live in memory only, for the
+ * panel, and are gone with it. Only a request from a tab known to be in a normal window is written down at all: one
+ * from a tab that is closed and unknown, or from no tab while a private window is open or was open in the last minute
+ * (a page's beacon as its private window closes), is not. The live list of a tab, and the name of the page it belongs
+ * to, live in memory only and are gone when the browser closes.
  *
  * uBlock Origin runs a separate copy of itself in private windows. Meerkat's own messages only reach the copy for
  * normal windows, so the private copy calls Meerkat (dadsfam-bridge.js) and keeps that line open while private windows
@@ -25,8 +28,10 @@
 
 import { UBO, dayKey, hostOf, siteName, total, zero } from "./common.js";
 import { Kinds } from "./kinds.js";
+import { Suffixes } from "./psl.js";
 
 const UBO_FILES = `chrome-extension://${UBO}/`;
+const SELF = `chrome-extension://${chrome.runtime.id}`;
 const STOPPED_PAGE = UBO_FILES + "document-blocked.html";
 // what the engine says when Shield DNS answers that a name doesn't exist (or gives the address 0.0.0.0)
 const DNS_ERRORS = new Set(["net::ERR_NAME_NOT_RESOLVED", "net::ERR_ADDRESS_INVALID"]);
@@ -42,10 +47,18 @@ const kindsReady = fetch(chrome.runtime.getURL("data/kinds.json"))
   .then(r => r.json())
   .then(t => { kinds = new Kinds(t); })
   .catch(e => console.warn("Meerkat: no kinds table", e));
+let suffixes = null;
+const suffixesReady = fetch(chrome.runtime.getURL("data/psl.json"))
+  .then(r => r.json())
+  .then(t => { suffixes = new Suffixes(t); })
+  .catch(e => console.warn("Meerkat: no public suffix list", e));
 
-/** Whether a blocked name belongs to the site of the page itself (www.youtube.com on youtube.com). */
+/** Whether a blocked name belongs to the site of the page itself: the same registrable domain (www.youtube.com on
+ *  youtube.com, smetrics.bank.example on online.bank.example). Without the list, a name and the names below it. */
 function sameSite(host, pageHost) {
-  const a = siteName(host || ""), b = siteName(pageHost || "");
+  if (!host || !pageHost) return false;
+  if (suffixes) return suffixes.same(host, pageHost);
+  const a = siteName(host), b = siteName(pageHost);
   return !!a && !!b && (a == b || a.endsWith("." + b) || b.endsWith("." + a));
 }
 
@@ -61,28 +74,83 @@ function where(url) {
 
 /* ---------------------------------------------------------------- private windows */
 
-const privateTabs = new Map();         // tab id -> whether it is in a private window, as the browser said
+// Tab id -> whether it is in a private window (true) or a normal one (false), as the browser said. Tabs stay known
+// after they close, for the whole session: a closed private tab's last requests (its page's beacons as it closes) are
+// still private. The private tabs and windows, open and closed, and when a private window was last open, are also
+// kept in session storage (memory only, emptied when the browser closes), so that this background resting in between
+// doesn't forget them. (Tab and window ids aren't used twice in a session.)
+const privateTabs = new Map();
+const closedTabs = new Set();          // tabs closed in this session: a late block doesn't bring back their state
 const privateWindows = new Set();      // the private windows open now
+const closedPrivate = new Set();       // the private windows of this session that have closed
+let privateSeen = 0;                   // when a private window was last open (0: not in this session)
+const RECENT = 60000;                  // a request without a tab this soon after a private window closed is private
 
-function noteTab(tab) {
-  if (tab && tab.id >= 0) privateTabs.set(tab.id, !!tab.incognito);
+function notePrivacy() {
+  const tabsNow = [...privateTabs].filter(([, priv]) => priv).map(([id]) => id);
+  chrome.storage.session.set({ privacy: { tabs: tabsNow, open: [...privateWindows], closed: [...closedPrivate],
+                                          seen: privateSeen } }).catch(() => {});
 }
+function noteTab(tab) {
+  if (!tab || !(tab.id >= 0)) return;
+  const priv = !!tab.incognito || privateWindows.has(tab.windowId) || closedPrivate.has(tab.windowId);
+  if (privateTabs.get(tab.id) === true) return;          // once private, always private
+  privateTabs.set(tab.id, priv);
+  if (priv) notePrivacy();
+}
+const privacyReady = Promise.all([
+  chrome.storage.session.get("privacy").then(v => v.privacy || {}).catch(() => ({})),
+  chrome.windows.getAll().catch(() => []),
+  chrome.tabs.query({}).catch(() => []),
+]).then(([saved, windows, tabsNow]) => {
+  const open = new Set(tabsNow.map(t => t.id));
+  for (const id of saved.tabs || []) {
+    privateTabs.set(Number(id), true);
+    if (!open.has(Number(id))) closedTabs.add(Number(id));
+  }
+  for (const id of saved.closed || []) closedPrivate.add(Number(id));
+  privateSeen = Math.max(privateSeen, Number(saved.seen) || 0);
+  for (const w of windows) if (w.incognito) privateWindows.add(w.id);
+  // a private window that was open when this background last rested, and is gone now, closed in between
+  for (const id of saved.open || []) {
+    if (privateWindows.has(Number(id))) continue;
+    closedPrivate.add(Number(id));
+    privateSeen = Date.now();
+  }
+  if (privateWindows.size) privateSeen = Date.now();
+  tabsNow.forEach(noteTab);
+  notePrivacy();
+});
 chrome.tabs.onCreated.addListener(noteTab);
 chrome.tabs.onUpdated.addListener((id, info, tab) => noteTab(tab));
-chrome.windows.onCreated.addListener(w => { if (w.incognito) privateWindows.add(w.id); });
-chrome.windows.onRemoved.addListener(id => { privateWindows.delete(id); });
+chrome.windows.onCreated.addListener(w => {
+  if (!w.incognito) return;
+  privateWindows.add(w.id);
+  privateSeen = Date.now();
+  notePrivacy();
+});
+chrome.windows.onRemoved.addListener(id => {
+  privacyReady.then(() => {
+    if (!privateWindows.delete(id)) return;
+    closedPrivate.add(id);
+    privateSeen = Date.now();
+    notePrivacy();
+  });
+});
 
-/** Whether what happened in this tab is private. A request without a tab (a page's worker, say) counts as private
- *  while any private window is open, and so does a tab the browser can't say anything about any more. */
-async function isPrivate(tabId) {
-  if (!(tabId >= 0)) return privateWindows.size > 0;
-  if (privateTabs.has(tabId)) return privateTabs.get(tabId);
+/** Whether what happened in this tab may be written down: only when the tab is known to be in a normal window. A tab
+ *  the browser no longer knows, that wasn't seen before it closed, isn't; a request without a tab (a page's worker or
+ *  beacon) isn't while a private window is open or was open in the last minute. */
+async function isNormal(tabId) {
+  await privacyReady;
+  if (!(tabId >= 0)) return privateWindows.size == 0 && Date.now() - privateSeen > RECENT;
+  if (privateTabs.has(tabId)) return privateTabs.get(tabId) === false;
   try {
     const tab = await chrome.tabs.get(tabId);
     noteTab(tab);
-    return !!tab.incognito;
+    return privateTabs.get(tabId) === false;
   } catch (e) {
-    return privateWindows.size > 0;
+    return false;
   }
 }
 
@@ -94,17 +162,21 @@ const tabs = new Map();        // tab id -> { site, host, counts, stopped, off, 
 let days = {};
 const names = new Map();
 const dirtyTabs = new Set(), badgeTabs = new Set(), dirtyNames = new Set();
-const failedAt = new Map();    // tab id -> the address of the page that failed there for Shield DNS (counted once)
+// tab id -> the address of the page that failed there for Shield DNS (counted once); also in session storage, as the
+// engine tries such a page again long after this background has rested
+const failedAt = new Map();
+const noteFailed = () => chrome.storage.session.set({ failedAt: Object.fromEntries(failedAt) }).catch(() => {});
 let dirtyDays = false, timer = 0, daysTimer = 0;
 const NAMES = "names:";
 
 const ready = Promise.all([
   kindsReady,
+  suffixesReady,
+  privacyReady,
   chrome.storage.session.get(null).then(all => {
     for (const [k, v] of Object.entries(all)) if (k.startsWith("tab:")) tabs.set(Number(k.slice(4)), v);
+    for (const [id, url] of Object.entries(all.failedAt || {})) if (!failedAt.has(Number(id))) failedAt.set(Number(id), url);
   }),
-  chrome.windows.getAll().then(all => { for (const w of all) if (w.incognito) privateWindows.add(w.id); }).catch(() => {}),
-  chrome.tabs.query({}).then(all => all.forEach(noteTab)).catch(() => {}),
   chrome.storage.local.get(null).then(async v => {
     days = v.days || {};
     for (const [k, list] of Object.entries(v)) if (k.startsWith(NAMES)) names.set(k.slice(NAMES.length), list || {});
@@ -153,7 +225,7 @@ function record(tabId, host, kind, how, type, path = "", keep = true, pageHost =
       dirtyNames.add(day);
     }
   }
-  if (tabId >= 0) {
+  if (tabId >= 0 && !closedTabs.has(tabId)) {
     const t = tabs.get(tabId) || fresh(tabId, "");
     t.counts[kind] = (t.counts[kind] || 0) + 1;
     if (how === "page") t.stopped = kind;
@@ -281,12 +353,12 @@ function askUbo(msg, priv) {
 
 async function siteOff(tabId, url) {
   if (!hostOf(url)) return false;
-  const r = await askUbo({ what: "siteState", tabId, url }, await isPrivate(tabId));
+  const r = await askUbo({ what: "siteState", tabId, url }, !(await isNormal(tabId)));
   return !!r?.off;
 }
 
 async function setSite(tabId, url, off) {
-  const priv = await isPrivate(tabId);
+  const priv = !(await isNormal(tabId));
   const r = await askUbo({ what: "setSite", tabId, url, off }, priv);
   if (!r?.ok) throw new Error("uBlock Origin didn't answer");
   const t = tabs.get(tabId);
@@ -304,8 +376,13 @@ async function setSite(tabId, url, off) {
 const filter = { urls: ["<all_urls>"] };
 
 function ours(d) {
-  // requests of extensions themselves (uBlock fetching its lists, the Shield checking its DNS) aren't blocks on a page
-  return d.url.startsWith("chrome-extension:") || (d.initiator || "").startsWith("chrome-extension:");
+  // requests of extensions themselves (uBlock fetching its lists, the Shield checking its DNS) aren't blocks on a page;
+  // a page that Meerkat's own pages open (the hold page opening a link from another program, the start page's search)
+  // is the person's, and counts
+  if (d.url.startsWith("chrome-extension:")) return true;
+  const by = d.initiator || "";
+  if (d.type === "main_frame" && (by === SELF || by.startsWith(SELF + "/"))) return false;
+  return by.startsWith("chrome-extension:");
 }
 
 async function blocked(d, how) {
@@ -317,12 +394,15 @@ async function blocked(d, how) {
   const pageHost = page ? host : tabs.get(d.tabId)?.host || hostOf(d.initiator || "");
   const [kind, whole] = kinds.kindOf(d.url, host, pageHost);
   if (how === "dns" && !whole) return;
-  const keep = !(await isPrivate(d.tabId));
+  const keep = await isNormal(d.tabId);
   if (page && how === "ublock") return pageStopped(d.tabId, d.url, host, false, keep);
-  if (page && d.tabId >= 0) {
+  if (page && d.tabId >= 0 && !closedTabs.has(d.tabId)) {
     // the engine tries a page that failed again by itself, over and over while its tab is shown: counted once
     if (how === "dns" && failedAt.get(d.tabId) === d.url) return;
-    if (how === "dns") failedAt.set(d.tabId, d.url);
+    if (how === "dns") {
+      failedAt.set(d.tabId, d.url);
+      noteFailed();
+    }
     fresh(d.tabId, d.url);   // the page in the tab is now the one that failed
   }
   record(d.tabId, host, kind, how, d.type, where(d.url), keep, pageHost);
@@ -332,6 +412,10 @@ async function blocked(d, how) {
  *  can be seen two ways (the request's error, and the notice opening), so it is only counted once. */
 async function pageStopped(tabId, url, host, again = false, keep = true) {
   await ready;
+  if (closedTabs.has(tabId)) {
+    if (!again) record(tabId, host, kinds.kindOf(url, host, host)[0], "page", "main_frame", where(url), keep, host);
+    return;
+  }
   shown.delete(tabId);   // the notice is a new page: the browser put the button's own picture back
   badgeTabs.add(tabId);
   const [kind] = kinds.kindOf(url, host, host);
@@ -369,10 +453,10 @@ chrome.webNavigation.onCommitted.addListener(async d => {
     } catch (e) { /* not a notice uBlock filled in */ }
     const host = hostOf(stopped);
     const again = d.transitionType === "reload" || (d.transitionQualifiers || []).includes("forward_back");
-    if (host) pageStopped(d.tabId, stopped, host, again, !(await isPrivate(d.tabId)));
+    if (host) pageStopped(d.tabId, stopped, host, again, await isNormal(d.tabId));
     return;
   }
-  failedAt.delete(d.tabId);       // (an error page doesn't commit: this page really opened)
+  if (failedAt.delete(d.tabId)) noteFailed();       // (an error page doesn't commit: this page really opened)
   const t = fresh(d.tabId, d.url);
   soon();
   const off = await siteOff(d.tabId, d.url);
@@ -385,11 +469,15 @@ chrome.webNavigation.onCommitted.addListener(async d => {
 });
 
 chrome.tabs.onRemoved.addListener(tabId => {
-  tabs.delete(tabId);
-  shown.delete(tabId);
-  failedAt.delete(tabId);
-  privateTabs.delete(tabId);
-  chrome.storage.session.remove("tab:" + tabId).catch(() => {});
+  // after what was kept in session storage is read, so that it doesn't bring the closed tab back
+  closedTabs.add(tabId);
+  ready.catch(() => {}).then(() => {
+    tabs.delete(tabId);
+    shown.delete(tabId);
+    if (failedAt.delete(tabId)) noteFailed();
+    // privateTabs keeps it: its page's last requests can still come (see isNormal)
+    chrome.storage.session.remove("tab:" + tabId).catch(() => {});
+  });
 });
 
 /* ---------------------------------------------------------------- the panel, the report, the rail */

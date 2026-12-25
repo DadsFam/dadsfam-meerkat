@@ -25,6 +25,19 @@ import tempfile
 import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# a page that sends beacons as it goes away (tests/private-check.py: a private window's last requests): one to a
+# tracker that uBlock Origin blocks, one to an advert address kept alive past the page, and one to this server, which
+# shows that the page really sent them
+BEACON = b"""<!DOCTYPE html><meta charset="utf-8"><title>beacon page</title><p>Sends beacons as it closes.</p>
+<script>
+addEventListener('pagehide', () => {
+  navigator.sendBeacon('https://www.google-analytics.com/collect?v=1&t=pageview&dadsfam=private-beacon');
+  fetch('https://ad.doubleclick.net/pixel?dadsfam=private-keepalive',
+        { keepalive: true, mode: 'no-cors' }).catch(() => {});
+  navigator.sendBeacon('/beacon-control?dadsfam=private-beacon');
+});
+</script>
+"""
 GIF = bytes.fromhex("47494638396101000100800000ffffff00000021f90401000000002c00000000010001000002024401003b")
 PORT, LOG = int(sys.argv[1]), sys.argv[2]
 SEEN = set()
@@ -56,6 +69,8 @@ class Answer(http.server.BaseHTTPRequestHandler):
             f.write(f"{host}{self.path}\n")
         if local and self.path in ("/", "/index.html"):
             body, kind = open(os.path.join(HERE, "index.html"), "rb").read(), "text/html; charset=utf-8"
+        elif local and self.path == "/beacon.html":
+            body, kind = BEACON, "text/html; charset=utf-8"
         elif host in ("127.0.0.1", "localhost") and self.path == "/test.js":
             body, kind = open(os.path.join(HERE, "test.js"), "rb").read(), "text/javascript"
         elif self.path.split("?")[0].endswith((".gif", ".png", ".jpg")) or self.path.startswith("/p?"):
@@ -70,6 +85,14 @@ class Answer(http.server.BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
+
+    def do_POST(self):
+        # beacons: what they send is read and dropped; the request is written down like any other
+        try:
+            self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 1 << 20))
+        except (OSError, ValueError):
+            pass
+        self.do_GET()
 
     def log_message(self, *args):
         pass

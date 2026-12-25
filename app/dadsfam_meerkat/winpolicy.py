@@ -57,6 +57,13 @@ WINDOWS_ONLY = {
     # engine's own "Make default" button would register chrome.exe without it, so the button is turned off; the
     # Start menu's "Make DadsFam Meerkat my default browser" opens Windows Settings instead.
     "DefaultBrowserSettingEnabled": False,
+    # One profile per Windows account: the starter, its update watcher and the taskbar's window ID all go with the first
+    # (Default) profile, and DuckDuckGo for the address bar reaches only that one on a home PC (through the engine's
+    # first start; the search policies are left out there). A profile added from the profile menu would get the
+    # engine's "No Search" and a taskbar button of its own that starts the bare engine. Guest windows are off on every
+    # system (the managed policies): they run no extensions, so no uBlock Origin and no Shield. Neither policy is
+    # "sensitive", so a home PC applies both.
+    "BrowserAddPersonEnabled": False,
     # No UserDataDir here: that policy wins over --user-data-dir, so the start test of a new engine (selftest.py and the
     # layer check, each with a throwaway profile) would open the person's own profile instead, and if the browser is
     # open, hand its test page to that window. The starter always gives the profile with --user-data-dir.
@@ -69,11 +76,16 @@ WINDOWS_ONLY = {
 # written here, so that the engine reads on every PC exactly what DadsFam writes. What DadsFam's would have done is done
 # another way on Windows (layer.py writes it into the engine's initial_preferences, which a new profile starts with),
 # or isn't needed: see notes.md, "Windows home PCs".
+# The 21 marked sensitive in Chromium 159's policy definitions (components/policy/resources/templates/
+# policy_definitions/*/*.yaml), all of them, so that a later change to DadsFam's policies can't slip one in.
 HOME_PC_REFUSED = frozenset({
-    "HomepageIsNewTabPage", "HomepageLocation", "NewTabPageLocation", "RestoreOnStartup", "RestoreOnStartupURLs",
-    "MetricsReportingEnabled", "NTPFooterManagementNoticeEnabled", "CommandLineFlagSecurityWarningsEnabled",
-    "SafeBrowsingAllowlistDomains", "SiteSearchSettings", "EnterpriseSearchAggregatorSettings", "ChromeCleanupEnabled",
-    "ChromeCleanupReportingEnabled", "PasswordProtectionChangePasswordURL", "PasswordProtectionLoginURLs",
+    "AutoOpenFileTypes", "CommandLineFlagSecurityWarningsEnabled", "DefaultSearchProviderEnabled",
+    "EnterpriseCustomLabelForBrowser", "EnterpriseLogoUrlForBrowser", "EnterpriseSearchAggregatorSettings",
+    "FirstPartySetsOverrides", "HomepageIsNewTabPage", "HomepageLocation", "MetricsReportingEnabled",
+    "NewTabPageLocation", "NTPFooterManagementNoticeEnabled", "PasswordProtectionChangePasswordURL",
+    "PasswordProtectionLoginURLs", "RestoreOnStartup", "RestoreOnStartupURLs", "SafeBrowsingAllowlistDomains",
+    "SafeBrowsingEnabled", "SafeBrowsingForTrustedSourcesEnabled", "SiteSearchSettings",
+    "WebAuthenticationRemoteDesktopAllowedOrigins",
 })
 
 

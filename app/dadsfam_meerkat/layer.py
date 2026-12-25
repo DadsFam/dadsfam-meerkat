@@ -36,11 +36,17 @@ class Layer:
         self.meerkat_id = ids["meerkat"]
         self.look_id = ids["look"]
 
-    def ublock_crx(self):
-        d = os.path.join(self.folder, "ublock")
-        crxs = sorted((n for n in os.listdir(d) if n.endswith(".chromium.crx")),
-                      key=lambda n: util.simple_version(n[len("uBlock0_"):-len(".chromium.crx")]) or (0,))
-        return os.path.join(d, crxs[-1]) if crxs else None
+    def ublock_dir(self):
+        """The package's own uBlock Origin folder: the only place a plain uBlock Origin archive is taken from."""
+        return os.path.join(self.folder, "ublock")
+
+    def bundled_ublock(self):
+        """The uBlock Origin that came with the package: the plain archive DadsFam's build made from the file its author
+        signed (ublock.bundle()), the newest if there are more."""
+        d = self.ublock_dir()
+        names = sorted((n for n in os.listdir(d) if n.endswith(ublock.BUNDLED)),
+                       key=lambda n: util.simple_version(ublock.version_in_name(n) or "") or (0,))
+        return os.path.join(d, names[-1]) if names else None
 
 
 def changed_files(engine, platform):
@@ -147,7 +153,7 @@ class UblockFailed(Exception):
     """This uBlock Origin couldn't be put in (DadsFam's changes don't fit it): another one may still work."""
 
 
-def apply(engine, platform, layer, level, ubo_crx, facts, out=print):
+def apply(engine, platform, layer, level, ubo_package, facts, out=print):
     """Puts the layer on an engine folder that is ours alone (fresh from its archive, or made by clone()). The words and
     pictures may be left out (level "plain") but never our policy place: without it DadsFam's safety settings would be
     missing, so PolicyPlaceFailed stops the engine from being used at all."""
@@ -174,11 +180,9 @@ def apply(engine, platform, layer, level, ubo_crx, facts, out=print):
     os.makedirs(ext)
     for name in ("meerkat", "look"):
         shutil.copytree(os.path.join(layer.folder, "extensions", name), os.path.join(ext, name))
-    with open(ubo_crx, "rb") as f:
-        blob = f.read()
     try:
-        ubo_version = ublock.patch(blob, os.path.join(ext, "ublock"), layer.meerkat_id, layer.folder, layer.version,
-                                   layer.date, out)
+        ubo_version = ublock.patch(ubo_package, os.path.join(ext, "ublock"), layer.meerkat_id, layer.folder,
+                                   layer.version, layer.date, out)
     except OSError:
         raise                       # this computer (a full disk, a file in use), not uBlock Origin
     except Exception as e:  # noqa: BLE001 - its signature, its archive or DadsFam's changes to it

@@ -18,7 +18,7 @@ for h in api.github.com github.com raw.githubusercontent.com objects.githubuserc
   args+=(--add-host "$h:127.0.0.1")
 done
 zip="ungoogled-chromium_159.0.8154.58-1.1_windows_x64.zip"
-args+=(-v "$src:/src:ro,z" -v "$rel:/rel:ro,z" -v "$work/dl/probe-153845:/probe:ro,z" -v "$out:/out:z"
+args+=(-v "$src:/src:ro,z" -v "$rel:/rel:ro,z" -v "$work/dl/probe-153845:/probe:ro,z" -v "$(ls -d "$work"/dl/ubo-* | sort -V | tail -1):/ubo:ro,z" -v "$out:/out:z"
        -v "$work/dl/engine-win-159.0.8154.58-1.1/$zip:/engine/$zip:ro,z")
 [ -n "$rel101" ] && args+=(-v "$rel101:/rel101:ro,z")
 podman run "${args[@]}" "$image" python3 -I -B /src/tests/wine/run.py 2>&1 | tee "$out/run.txt"

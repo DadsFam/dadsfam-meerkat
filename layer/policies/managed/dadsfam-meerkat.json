@@ -59,6 +59,8 @@
 
   "PolicyTestPageEnabled": false,
 
+  "BrowserGuestModeEnabled": false,
+
   "DnsOverHttpsMode": "automatic",
   "DnsOverHttpsTemplates": "https://dns.dadsfam.co.za/dns-query/shield{?dns}",
 
@@ -73,12 +75,7 @@
           "filterLists": [
             "user-filters", "ublock-filters", "ublock-badware", "ublock-privacy", "ublock-quick-fixes", "ublock-unbreak",
             "easylist", "easyprivacy", "urlhaus-1", "adguard-spyware-url", "fanboy-cookiemonster",
-            "ublock-cookies-easylist"
-          ],
-          "filters": [
-            "||accounts.google.com/gsi/iframe/select$subdocument",
-            "##div#credential_picker_container",
-            "##iframe[src*=\"accounts.google.com/gsi/iframe/select\"]"
+            "ublock-cookies-easylist", "dadsfam-0"
           ]
         }
       }

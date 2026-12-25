@@ -5,7 +5,8 @@
 
     python3 -I tools/build.py --layer-only --ublock-crx FILE.crx [--engine DIR] --out DIR
         the layer as the packages install it, in DIR/layer: Meerkat's two extensions ready to load, the words and
-        pictures for the engine, the policies, the first settings and uBlock Origin as its author signed it. With an
+        pictures for the engine, the policies, the first settings and uBlock Origin (a plain archive of the files its
+        author signed, without Peter Lowe's list, which DadsFam can't pass on; see ublock.bundle()). With an
         unpacked Linux engine, also the English texts that the word rules name (brand/names-en.json), so that the
         Windows engine, which comes without the names of its texts, gets those rules too. tools/release.py uses this.
 
@@ -130,17 +131,20 @@ def make_layer(out, ubo_crx, keys=None, ext_version=None, date=None, engine=None
         say(f"Meerkat extension {meerkat_id}, look {look_id}")
         svg_dir, png_dir = pictures(work)
 
-        # uBlock Origin exactly as its author signed it; it is patched when it is put on an engine
+        # uBlock Origin from the file its author signed (the signature is checked), as a plain archive without Peter
+        # Lowe's list; it is patched when it is put on an engine
         with open(ubo_crx, "rb") as f:
             blob = f.read()
-        crx3.check_bytes(blob, UBO_ID)
         os.makedirs(os.path.join(out, "ublock"))
-        shutil.copyfile(ubo_crx, os.path.join(out, "ublock", os.path.basename(ubo_crx)))
-        shutil.copyfile(os.path.join(LAYER, "ublock", "dadsfam-bridge.js"), os.path.join(out, "ublock", "dadsfam-bridge.js"))
+        bundled, _, left_out = ublock.bundle(blob, os.path.join(out, "ublock"))
+        say(f"uBlock Origin: signature good; {os.path.basename(bundled)} made without {len(left_out)} entries of "
+            f"Peter Lowe's list ({', '.join(sorted({n.split('/')[2] for n in left_out}))})")
+        for name in ("dadsfam-bridge.js", "dadsfam-filters.txt"):
+            shutil.copyfile(os.path.join(LAYER, "ublock", name), os.path.join(out, "ublock", name))
         if os.path.isdir(os.path.join(LAYER, "ublock", "replace")):
             shutil.copytree(os.path.join(LAYER, "ublock", "replace"), os.path.join(out, "ublock", "replace"))
         patched = os.path.join(work, "ublock")
-        ubo_version = ublock.patch(blob, patched, meerkat_id, out, ext_version, date, lambda line: say(line))
+        ubo_version = ublock.patch(bundled, patched, meerkat_id, out, ext_version, date, lambda line: say(line))
 
         images = {f"img/meerkat-{n}.png": f"meerkat-{n}.png" for n in (16, 32, 48, 64, 128)}
         images.update({f"img/shield-{s}-{n}.png": f"shield-{s}-{n}.png" for s in meerkat.SHIELD for n in (16, 24, 32)})
@@ -151,6 +155,11 @@ def make_layer(out, ubo_crx, keys=None, ext_version=None, date=None, engine=None
         with open(os.path.join(ext, "meerkat", "data", "kinds.json"), "w", encoding="utf-8") as f:
             json.dump({"made_from": f"uBlock Origin {ubo_version}", **{k: "\n".join(v) for k, v in table.items()}}, f, separators=(",", ":"))
         say("Shield kinds: " + ", ".join(f"{k} {len(v)}" for k, v in table.items()))
+        suffixes = kinds.psl(patched)                 # which site a name belongs to, from uBlock's own copy
+        with open(os.path.join(ext, "meerkat", "data", "psl.json"), "w", encoding="utf-8") as f:
+            json.dump({"made_from": f"uBlock Origin {ubo_version}", **{k: "\n".join(v) for k, v in suffixes.items()}},
+                      f, separators=(",", ":"))
+        say("Public Suffix List for the Shield: " + ", ".join(f"{k} {len(v)}" for k, v in suffixes.items()))
         own_extension(os.path.join(LAYER, "extensions", "theme"), os.path.join(ext, "look"), values, png_dir,
                       {"meerkat-48.png": "meerkat-48.png", "meerkat-128.png": "meerkat-128.png"}, ext_version)
 
@@ -194,7 +203,7 @@ def test_tree(a):
     say("engine copied")
     lay = layer.Layer(lay_dir)
     try:
-        info = layer.apply(app, "linux", lay, "full", lay.ublock_crx(), {"engine": a.engine_version}, lambda line: say(line))
+        info = layer.apply(app, "linux", lay, "full", lay.bundled_ublock(), {"engine": a.engine_version}, lambda line: say(line))
     except layer.PolicyPlaceFailed as e:
         raise SystemExit(f"the engine's policy folder couldn't be changed ({e}); refusing to build a Meerkat that shares policies")
     say("extensions in place: meerkat, look, ublock")

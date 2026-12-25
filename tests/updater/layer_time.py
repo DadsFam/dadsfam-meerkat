@@ -25,7 +25,7 @@ def main(argv):
     lay_dir, archive = argv[1], argv[2]
     runs = int(argv[3]) if len(argv) > 3 else 3
     lay = layer.Layer(lay_dir)
-    crx = lay.ublock_crx()
+    crx = lay.bundled_ublock()
     print(f"cores this container may use: {len(os.sched_getaffinity(0))} visible, "
           f"limit {open('/sys/fs/cgroup/cpu.max').read().split()[0] if os.path.exists('/sys/fs/cgroup/cpu.max') else '?'}")
     with tempfile.TemporaryDirectory(dir="/work") as tmp:

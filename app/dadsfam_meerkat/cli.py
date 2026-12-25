@@ -58,11 +58,8 @@ def first_run(pipe):
 
 def check(force):
     u = _updater()
-    result = u.check(force)
-    lu = u.state.get("layer_update")
-    if not util.WINDOWS and lu and gui.has_display() and time.time() - lu.get("asked", 0) > 86400:
-        lu["asked"] = time.time()
-        u.save()
+    result = u.check(force, ask=not util.WINDOWS and gui.has_display())
+    if u.offer:
         # asked by a process of its own: a question nobody answers never holds up the watcher's looks
         try:
             subprocess.Popen([sys.executable, "-I", RUN, "offer-update"], stdin=subprocess.DEVNULL,
@@ -74,20 +71,23 @@ def check(force):
 
 def offer_update():
     """The question before a DadsFam update is installed (Linux). Where no window tool can ask it, the system's password
-    window asks instead: it says what it is for, and Cancel means "later"."""
-    u = _updater()
-    lu = u.state.get("layer_update")
-    if not lu:
+    window asks instead: it says what it is for, and Cancel means "later". The question can stay open for hours, so
+    nothing of state.json is kept across it: the updater reads it again (under update.lock) after the answer, and
+    installs only if the update asked about is still the one that is ready."""
+    places = util.Places()
+    lu = (util.read_json(places.state, {}) or {}).get("layer_update")
+    version = lu.get("version") if isinstance(lu, dict) else None
+    if not version or not util.simple_version(str(version)):
         return 0
-    lock = util.Lock(os.path.join(u.p.data, "offer.lock"))
+    lock = util.Lock(os.path.join(places.data, "offer.lock"))
     if not lock.take(wait=0):
         return 0                                          # the question is open already
     try:
-        answer = gui.ask(f"DadsFam Meerkat {lu['version']} is ready. It was checked against DadsFam's signature. "
+        answer = gui.ask(f"DadsFam Meerkat {version} is ready. It was checked against DadsFam's signature. "
                          "Installing it takes your password once.", "Install now", "Later")
         if answer is False:
             return 0
-        r = u.install_layer_update()
+        r = _updater().install_layer_update(version=version, wait=300)
         util.log(f"offer-update: {r}")
         return 0 if r in ("installed", "nothing", "cancelled") else 1
     finally:
@@ -231,9 +231,24 @@ def watch(pid):
                 waited += 60
             if not browsers():
                 break
+        if util.WINDOWS:
+            _clear_jumplist(places)
     finally:
         lock.drop()
     return 0
+
+
+def _clear_jumplist(places):
+    """Windows, once the last browser window has closed: the starter takes the engine's own jump list away (its entries
+    would start the engine without DadsFam's extensions; see launcher.c clear_jumplist). Quietly, whatever happens."""
+    starter = os.path.join(places.install, "DadsFam Meerkat.exe")
+    if not os.path.isfile(starter):
+        return
+    try:
+        subprocess.run([starter, "--clear-jumplist"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, timeout=30, creationflags=0x08000000)
+    except (OSError, subprocess.SubprocessError) as e:
+        util.log(f"jump list: {type(e).__name__}: {e}")
 
 
 def main(argv):

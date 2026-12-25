@@ -22,7 +22,7 @@ PAGE = ("<!doctype html><title>DadsFam Meerkat</title><p id=r>waiting</p>"
 def _no_network_prefix():
     """Linux: the test page runs in a network namespace of its own (nothing but a loopback that is down), in a user
     namespace where this person keeps their own user number (with "unshare -r" the engine would see user 0 and refuse
-    to start without its sandbox)."""
+    to start without its sandbox). Used only where the test's own namespaces (layercheck.Isolation) can't be made."""
     if util.WINDOWS:
         return []
     unshare = shutil.which("unshare")
@@ -34,6 +34,9 @@ def _no_network_prefix():
     except (OSError, subprocess.TimeoutExpired):
         ok = False
     return prefix if ok else []
+
+
+ADMIN = "with an administrator's settings in place ("   # starts the reason when such settings may be what failed it
 
 
 class Blocked(Exception):
@@ -69,7 +72,7 @@ def _run(cmd, timeout, env=None):
 LAYER = "the layer: "        # starts the reason when the engine runs but DadsFam's layer (the Shield) doesn't work on it
 
 
-def layer_works(folder, platform, layer_dir, timeout, log=None):
+def layer_works(folder, platform, layer_dir, timeout, log=None, prefix=None):
     """The layer check (layercheck.py, from the look track): the three extensions load and run, uBlock Origin really
     blocks (so the engine still takes Manifest V2 extensions and --load-extension) with DadsFam's lists and trusted
     sites, DadsFam's policies are read and the essential ones apply, and the policy test page stays shut."""
@@ -92,7 +95,7 @@ def layer_works(folder, platform, layer_dir, timeout, log=None):
                                  extensions={n: os.path.join(ext, n) for n in ("meerkat", "look", "ublock")},
                                  ids={n: known[n] for n in ("meerkat", "look") if n in known}, policies=policies,
                                  first_prefs=prefs if os.path.exists(prefs) else None, extra=list(EXTRA),
-                                 timeout=timeout, probe=notes.append)
+                                 timeout=timeout, probe=notes.append, prefix=prefix)
     for n in notes[:3]:
         util.log(f"layer check: {str(n)[:900]}")
     return ok, words
@@ -183,6 +186,21 @@ def run(folder, platform, tag, timeout=60, layer_dir=None):
         return False, f"the engine says it is {said}, not {util.engine_number(tag)}"
     if not brand.paths_are_ours(folder, platform):
         return False, "DadsFam's policy place isn't in the engine"
+    layer_dir = layer_dir or os.path.join(util.INSTALL, "layer")
+    from . import layercheck
+    # both steps below run with only DadsFam's own policy files where that can be arranged (Linux), so that an
+    # administrator's policies can't hold back an engine; where it can't, a failure while such settings are in place
+    # says so (ADMIN), and the updater holds the engine without counting it against it
+    with layercheck.Isolation(layer_dir) as iso:
+        ok, words = _page_and_layer(folder, platform, exe, layer_dir, timeout, started, iso.prefix)
+        if not ok and iso.prefix is None:
+            admin = layercheck.admin_files(layer_dir)
+            if admin:
+                words = f"{ADMIN}{', '.join(admin[:3])}{' and more' if len(admin) > 3 else ''}): {words}"
+    return ok, words
+
+
+def _page_and_layer(folder, platform, exe, layer_dir, timeout, started, prefix):
     profile = tempfile.mkdtemp(prefix="dadsfam-meerkat-test-")
     # DadsFam's recommended RestoreOnStartup (1, the last session) keeps a headless --dump-dom from ever finishing. A
     # recommended policy gives way to the profile's own choice, so this throwaway profile says "open what it is given";
@@ -191,7 +209,8 @@ def run(folder, platform, tag, timeout=60, layer_dir=None):
     os.makedirs(os.path.join(profile, "Default"))
     util.write_json(os.path.join(profile, "Default", "Preferences"), {"session": {"restore_on_startup": 5}})
     try:
-        cmd = _no_network_prefix() + [exe, "--headless", "--incognito", "--disable-gpu", "--no-first-run",
+        cmd = (_no_network_prefix() if prefix is None else prefix) + [
+                                      exe, "--headless", "--incognito", "--disable-gpu", "--no-first-run",
                                       "--no-default-browser-check",
                                       "--disable-background-networking", "--disable-component-update",
                                       "--disable-sync", "--no-pings", f"--user-data-dir={profile}", *EXTRA,
@@ -204,8 +223,8 @@ def run(folder, platform, tag, timeout=60, layer_dir=None):
             return False, f"the engine didn't show a test page ({why})"
     finally:
         shutil.rmtree(profile, ignore_errors=True)
-    # the layer check talks to the engine over pipes, in a network namespace of its own too (layercheck.py)
-    ok, words = layer_works(folder, platform, layer_dir or os.path.join(util.INSTALL, "layer"), max(90, timeout))
+    # the layer check talks to the engine over pipes, in the same namespaces (layercheck.py)
+    ok, words = layer_works(folder, platform, layer_dir, max(90, timeout), prefix=prefix)
     if not ok:
         return False, LAYER + words
     return True, f"{time.monotonic() - started:.1f} s"

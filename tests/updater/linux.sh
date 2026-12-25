@@ -23,7 +23,7 @@ for tag in 159.0.8154.107-1 159.0.8154.112-1; do
   f="ungoogled-chromium-$tag-x86_64_linux.tar.xz"
   args+=(-v "$work/dl/engine-$tag/$f:/engines/$f:ro,z")
 done
-args+=(-v "$src:/src:ro,z" -v "$rel:/rel:ro,z" -v "$work/dl/probe-153845:/probe:ro,z" -v "$out:/out:z")
+args+=(-v "$src:/src:ro,z" -v "$rel:/rel:ro,z" -v "$work/dl/probe-153845:/probe:ro,z" -v "$(ls -d "$work"/dl/ubo-* | sort -V | tail -1):/ubo:ro,z" -v "$out:/out:z")
 [ -n "$rel101" ] && args+=(-v "$rel101:/rel101:ro,z")
 [ -n "${OVERLAY_APP:-}" ] && args+=(-e OVERLAY_APP=1)
 podman run "${args[@]}" "$image" python3 -I -B /src/tests/updater/run.py "$distro" 2>&1 | tee "$out/run.txt"

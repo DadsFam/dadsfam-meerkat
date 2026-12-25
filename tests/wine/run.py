@@ -152,11 +152,15 @@ def scene(releases, inis, files, layer=None, note=""):
     ubo = jread("/probe/ubo-latest.json")
     os.makedirs(f"{SITE}/api.github.com/repos/gorhill/uBlock/releases")
     shutil.copyfile("/probe/ubo-latest.json", f"{SITE}/api.github.com/repos/gorhill/uBlock/releases/latest")
-    crx = [n for n in os.listdir(f"{PROG}/layer/ublock") if n.endswith(".crx")] if os.path.isdir(f"{PROG}/layer/ublock") else []
-    have = crx[0][len("uBlock0_"):-len(".chromium.crx")] if crx else ubo["tag_name"]   # the package's is the newest here
+    # the package's uBlock Origin (a plain archive made from the .crx its author signed) is the newest here; its .crx,
+    # from the work folder's downloads, is what GitHub would give for that version
+    bundled = [n for n in os.listdir(f"{PROG}/layer/ublock") if n.endswith(".dadsfam.zip")] \
+        if os.path.isdir(f"{PROG}/layer/ublock") else []
+    have = bundled[0][len("uBlock0_"):-len(".dadsfam.zip")] if bundled else ubo["tag_name"]
     write(f"{SITE}/github.com/gorhill/uBlock/releases.atom", atom("gorhill/uBlock", [(have, ubo["published_at"])]))
-    if crx:
-        fmap[f"github.com/gorhill/uBlock/releases/download/{have}/{crx[0]}"] = f"{PROG}/layer/ublock/{crx[0]}"
+    crx = f"uBlock0_{have}.chromium.crx"
+    if os.path.exists(f"/ubo/{crx}"):
+        fmap[f"github.com/gorhill/uBlock/releases/download/{have}/{crx}"] = f"/ubo/{crx}"
     os.makedirs(f"{SITE}/github.com/ungoogled-software/ungoogled-chromium")
     shutil.copyfile("/probe/uc-tags.atom", f"{SITE}/github.com/ungoogled-software/ungoogled-chromium/tags.atom")
     d = f"{SITE}/raw.githubusercontent.com/DadsFam/dadsfam-meerkat/main/updates"
@@ -416,6 +420,13 @@ def t_browser():
            bool(made) and made[-1] == want and (held or not saved),
            f"{sid}: Chromium's {want} ({len(want)} characters); the starter's {made[-1] if made else None}; in the "
            f"shortcut: {'yes' if held else 'no, ' + ('another: ' + saved[0].decode('utf-16-le') if saved else 'Wine saved no taskbar name in it (needs real Windows)')}")
+    # NEW-WIN-A: the update watcher has the starter take the engine's own jump list away once the last window has
+    # closed (its entries start the engine without DadsFam's extensions). Wine has no jump lists: the mode must end
+    # quietly, at once. What it does on Windows itself needs a real Windows 11 PC.
+    t0 = time.monotonic()
+    r = wine(f"{WPROG}\\DadsFam Meerkat.exe", "--clear-jumplist", timeout=60)
+    record("the starter's --clear-jumplist ends quietly where there are no jump lists (Wine)",
+           r.returncode == 0 and time.monotonic() - t0 < 30, f"exit {r.returncode} after {time.monotonic() - t0:.1f} s")
     allowed = len(found) == 2 and all(v is True for v in found.values())
     says = private.get("chip") == "On" if allowed else (
         private.get("chip") == "Off" and "Allow in private windows" in (private.get("text") or "") and private.get("button") is True)

@@ -48,13 +48,17 @@ class Places:
     def mark_data_place(self):
         """Linux, when XDG_DATA_HOME moves the person's data elsewhere: a link in the usual place
         (~/.local/share/dadsfam-meerkat) points to it, so that the package's remover finds the engines there when
-        DadsFam Meerkat is removed (it can't know each person's settings). Nothing is done when something is there."""
+        DadsFam Meerkat is removed (it can't know each person's settings). Nothing is done when something is there, or
+        when the data folder is the profile folder too (the remover would take only DadsFam's own entries from it, but
+        a profile is never put near it)."""
         if WINDOWS:
             return
         usual = os.path.join(os.path.expanduser("~"), ".local", "share", "dadsfam-meerkat")
         try:
             if os.path.realpath(self.data) == os.path.realpath(usual) or os.path.lexists(usual):
                 return
+            if os.path.realpath(self.data) == os.path.realpath(self.profile):
+                return              # XDG_DATA_HOME and XDG_CONFIG_HOME are one folder: the profile is there too
             os.makedirs(os.path.dirname(usual), exist_ok=True)
             os.symlink(self.data, usual)
         except OSError:

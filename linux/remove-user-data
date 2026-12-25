@@ -23,6 +23,14 @@ import time
 
 NAME = "dadsfam-meerkat"
 DEADLINE = 60.0
+KILLED_WAIT = 5.0
+# What DadsFam Meerkat itself keeps in its data folder (util.Places and the updater): only these are removed from a
+# folder that a link names. Temporary files start with ".tmp-"; engine.new folders and downloads end as below.
+OWN = {"engines", "exts", "downloads", "updates", "ublock", "engine", "ext", "engine.new", "ext.new", "current.txt",
+       "state.json", "status.json", "update.log", "update.log.old", "update.lock", "watch.lock", "watch.pids",
+       "offer.lock", "github-cache.json", "stoplist.json", "stoplist.json.sig", "stoplist.json.tmp"}
+# What says a folder holds a browser profile (bookmarks, passwords, settings): never removed
+PROFILE = ("Local State", "Default")
 
 
 def _remove(path):
@@ -32,9 +40,36 @@ def _remove(path):
         shutil.rmtree(path, ignore_errors=True)
 
 
+def _own_entries(folder):
+    """DadsFam Meerkat's own entries in a data folder that a link names, and that folder too once nothing else is in
+    it. A folder that holds a browser profile (the person's XDG_DATA_HOME and XDG_CONFIG_HOME are one folder) keeps
+    everything: its engines are left rather than risk the profile."""
+    names = os.listdir(folder)
+    if any(n in names for n in PROFILE):
+        print(f"DadsFam Meerkat: {folder} also holds a browser profile, so it was left as it is", file=sys.stderr)
+        return
+    for n in names:
+        if n in OWN or n.startswith(".tmp-"):
+            _remove_entry(os.path.join(folder, n))
+    try:
+        os.rmdir(folder)                    # only when it is empty now
+    except OSError:
+        pass
+
+
+def _remove_entry(path):
+    if os.path.islink(path) or not os.path.isdir(path):
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+    else:
+        shutil.rmtree(path, ignore_errors=True)
+
+
 def _clean(user):
     """As the person: their data folder (through the link, when it is one that names another dadsfam-meerkat folder of
-    theirs) and their cache."""
+    theirs: only DadsFam Meerkat's own entries in it) and their cache."""
     data = os.path.join(user.pw_dir, ".local", "share", NAME)
     if os.path.islink(data):
         target = os.path.realpath(data)
@@ -42,7 +77,7 @@ def _clean(user):
             st = os.lstat(target)
             if (os.path.basename(target) == NAME and stat.S_ISDIR(st.st_mode) and st.st_uid == user.pw_uid
                     and target != os.path.realpath(user.pw_dir)):
-                shutil.rmtree(target, ignore_errors=True)
+                _own_entries(target)
         except OSError:
             pass
     _remove(data)
@@ -67,7 +102,16 @@ def remove_for(user):
             return status == 0
         time.sleep(0.1)
     os.kill(pid, signal.SIGKILL)
-    os.waitpid(pid, 0)
+    # a process stuck on a hung network drive may not even die at once: it is waited for a few seconds, then left
+    # (the system reaps it once the drive lets go), so the next person isn't held up
+    end = time.monotonic() + KILLED_WAIT
+    while time.monotonic() < end:
+        try:
+            if os.waitpid(pid, os.WNOHANG)[0]:
+                break
+        except ChildProcessError:
+            break
+        time.sleep(0.1)
     print(f"DadsFam Meerkat: {user.pw_name}'s downloaded engines took too long to remove and were left "
           f"(~{user.pw_name}/.local/share/{NAME})", file=sys.stderr)
     return False

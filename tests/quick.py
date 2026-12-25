@@ -416,15 +416,50 @@ def ublock_signature_and_patch():
     with tempfile.TemporaryDirectory() as tmp:
         lay = os.path.join(tmp, "layer")
         os.makedirs(os.path.join(lay, "ublock", "replace", "css"))
-        shutil.copyfile(os.path.join(ROOT, "layer", "ublock", "dadsfam-bridge.js"), os.path.join(lay, "ublock", "dadsfam-bridge.js"))
+        for name in ("dadsfam-bridge.js", "dadsfam-filters.txt"):
+            shutil.copyfile(os.path.join(ROOT, "layer", "ublock", name), os.path.join(lay, "ublock", name))
         with open(os.path.join(lay, "ublock", "replace", "document-blocked.html"), "w") as f:
             f.write("<p>ours</p>")
         with open(os.path.join(lay, "ublock", "replace", "css", "new.css"), "w") as f:
             f.write("p{}")
-        v = ublock.patch(blob, os.path.join(tmp, "u"), "gcoddafgjllbchdobjffmkpfhhnkmolf", lay, "9.9.9", "2026-12-20", lambda s: None)
+        # shield-rr-4: the package carries a plain archive made from the signed .crx, without Peter Lowe's list, with
+        # uBlock's key in its manifest; it is taken from the package's own folder only, and a .crx still needs the
+        # signature
+        bundled, bv, left_out = ublock.bundle(blob, os.path.join(lay, "ublock"))
+        assert bv == version and os.path.basename(bundled) == ublock.bundled_name(version), bundled
+        assert left_out and all(n.startswith("assets/thirdparties/pgl.yoyo.org/") for n in left_out), left_out
+        with zipfile.ZipFile(bundled) as z:
+            names = z.namelist()
+            assert not any("pgl.yoyo.org" in n for n in names) and "manifest.json" in names
+            assert crx3.id_of(base64.b64decode(json.loads(z.read("manifest.json"))["key"])) == ublock.UBO_ID
+        assert ublock.version_of(bundled, os.path.join(lay, "ublock")) == version
+        elsewhere = os.path.join(tmp, "downloads")
+        os.makedirs(elsewhere)
+        shutil.copyfile(bundled, os.path.join(elsewhere, os.path.basename(bundled)))
+        assert ublock.version_of(os.path.join(elsewhere, os.path.basename(bundled)), os.path.join(lay, "ublock")) is None
+        assert ublock.version_of(bundled) is None                       # no package folder given: not taken
+        again, _, _ = ublock.bundle(blob, elsewhere)                    # the same bytes each time (reproducible)
+        assert open(again, "rb").read() == open(bundled, "rb").read()
+        v = ublock.patch(bundled, os.path.join(tmp, "u"), "gcoddafgjllbchdobjffmkpfhhnkmolf", lay, "9.9.9", "2026-12-20", lambda s: None)
         assert v == version
+        try:
+            ublock.patch(os.path.join(elsewhere, os.path.basename(bundled)), os.path.join(tmp, "u3"), "x", lay, "9.9.9",
+                         "2026-12-20", lambda s: None)
+            raise AssertionError("a plain archive from outside the package was accepted")
+        except ValueError:
+            pass
         changes = util.read_text(os.path.join(tmp, "u", "DADSFAM-CHANGES.txt"))
         assert "document-blocked.html: replaced" in changes and "css/new.css: new" in changes and "2026-12-20" in changes
+        assert "when DadsFam Meerkat was built" in changes
+        # the critic: the person's own filters are theirs. DadsFam's three Google sign-in rules are a list of their own,
+        # read from uBlock's folder, never fetched, and kept when uBlock fetches its list of lists
+        policy = json.loads(util.read_text(os.path.join(ROOT, "layer", "policies", "managed", "dadsfam-meerkat.json")))
+        over = policy["3rdparty"]["extensions"][ublock.UBO_ID]["toOverwrite"]
+        assert "filters" not in over and ublock.OWN_LIST in over["filterLists"] and "user-filters" in over["filterLists"]
+        own = util.read_text(os.path.join(tmp, "u", *ublock.OWN_LIST_FILE.split("/")))
+        assert "||accounts.google.com/gsi/iframe/select$subdocument" in own and "##div#credential_picker_container" in own
+        entry = json.loads(util.read_text(os.path.join(tmp, "u", "assets", "assets.json")))[ublock.OWN_LIST]
+        assert entry["contentURL"] == [ublock.OWN_LIST_FILE] and not any("://" in u for u in entry["contentURL"])
         man = json.loads(util.read_text(os.path.join(tmp, "u", "manifest.json")))
         assert "update_url" not in man and crx3.id_of(base64.b64decode(man["key"])) == ublock.UBO_ID
         assert "gcoddafgjllbchdobjffmkpfhhnkmolf" in util.read_text(os.path.join(tmp, "u", "js", "dadsfam-bridge.js"))
@@ -440,16 +475,27 @@ def ublock_signature_and_patch():
         start = code.index("function updateAssetSourceRegistry(")
         body = code[start:code.index("const oldDict", start)]
         assert 'delete newDict[key]' in body and '"plowe-0"' in body and "js/assets.js: two lines added" in changes
+        store = util.read_text(os.path.join(tmp, "u", "js", "storage.js"))
+        start = store.index("        bin.selectedFilterLists = Array.from(new Set([")
+        merge = store[store.rindex("\n", 0, store.rindex("const ownLists", 0, start)) + 1:store.index(";\n", start) + 2]
         if shutil.which("node"):
             probe = (body + "return newDict; }\nconst out = updateAssetSourceRegistry(JSON.stringify({'assets.json': {},"
                      " 'plowe-0': {content: 'filters'}, easylist: {content: 'filters'}}));\n"
                      "console.log(JSON.stringify(Object.keys(out).sort()));\n")
             r = subprocess.run(["node", "-e", probe], capture_output=True, text=True, timeout=60)
-            assert r.stdout.strip() == '["assets.json","easylist"]', (r.stdout, r.stderr)
+            assert r.stdout.strip() == '["assets.json","dadsfam-0","easylist"]', (r.stdout, r.stderr)
+            # uBlock's own start with DadsFam's policy: DadsFam's lists on, the person's own extra list kept, Peter
+            # Lowe's never
+            probe = ("(async () => { const vAPI = { storage: { get: async () => ({ selectedFilterLists: "
+                     "['user-filters', 'easylist', 'ublock-annoyances', 'plowe-0'] }) } };\n"
+                     "const toOverwrite = { filterLists: ['user-filters', 'easylist', 'dadsfam-0'] }; const bin = {};\n"
+                     + merge + "console.log(JSON.stringify(bin.selectedFilterLists)); })();\n")
+            r = subprocess.run(["node", "-e", probe], capture_output=True, text=True, timeout=60)
+            assert r.stdout.strip() == '["user-filters","easylist","dadsfam-0","ublock-annoyances"]', (r.stdout, r.stderr)
         with open(os.path.join(lay, "ublock", "replace", "manifest.json"), "w") as f:
             f.write("{}")
         try:
-            ublock.patch(blob, os.path.join(tmp, "u2"), "x", lay, "9.9.9", "2026-12-20", lambda s: None)
+            ublock.patch(bundled, os.path.join(tmp, "u2"), "x", lay, "9.9.9", "2026-12-20", lambda s: None)
             raise AssertionError("a replacement manifest.json was accepted")
         except ValueError:
             pass
@@ -502,6 +548,17 @@ def windows_home_pc_policies():
     first = json.loads(util.read_text(os.path.join(ROOT, "layer", "first-preferences.json")))
     dse = first["default_search_provider_data"]["template_url_data"]
     assert dse["url"] == "https://duckduckgo.com/?q={searchTerms}" and first["session"]["restore_on_startup"] == 1
+    # all 21 that Chromium 159 marks sensitive (WIN-1 round 2), not only the ones DadsFam set once
+    assert len(winpolicy.HOME_PC_REFUSED) == 21
+    for name in ("AutoOpenFileTypes", "SafeBrowsingEnabled", "SafeBrowsingForTrustedSourcesEnabled", "FirstPartySetsOverrides",
+                 "EnterpriseCustomLabelForBrowser", "EnterpriseLogoUrlForBrowser", "WebAuthenticationRemoteDesktopAllowedOrigins"):
+        assert winpolicy.refused_at_home(name), name
+    # NEW-WIN-B: one profile per Windows account, and no Guest windows anywhere (no extensions run in them)
+    written = {(sub, name): value for sub, name, _, value in winpolicy.plan(os.path.join(ROOT, "layer"))}
+    assert written[("", "BrowserAddPersonEnabled")] == 0 and written[("", "BrowserGuestModeEnabled")] == 0, written
+    assert not any(winpolicy.refused_at_home(name) for _, name in written)
+    linux = json.loads(util.read_text(os.path.join(ROOT, "layer", "policies", "managed", "dadsfam-meerkat.json")))
+    assert linux["BrowserGuestModeEnabled"] is False and "BrowserAddPersonEnabled" not in linux
 
 
 @test
@@ -627,17 +684,29 @@ def own_site_not_written_down():
     cases = [["www.youtube.com", "youtube.com", True], ["youtube.com", "www.youtube.com", True],
              ["static.shop.co.za", "shop.co.za", True], ["shop.co.za", "m.shop.co.za", True],
              ["doubleclick.net", "www.youtube.com", False], ["notyoutube.com", "youtube.com", False],
-             ["ads.example.org", "", False], ["", "example.org", False]]
-    with tempfile.TemporaryDirectory() as tmp:
-        driver = os.path.join(tmp, "run.mjs")
-        with open(driver, "w", encoding="utf-8") as f:
-            f.write(f"import {{ siteName }} from {json.dumps('file://' + os.path.join(ext, 'common.js'))};\n"
-                    f"const sameSite = new Function('siteName', {json.dumps(rule.group(0) + '; return sameSite;')})(siteName);\n"
-                    f"console.log(JSON.stringify({json.dumps(cases)}.map(([h, p]) => sameSite(h, p))));\n")
-        r = subprocess.run([node, driver], capture_output=True, text=True, timeout=120)
-        assert r.returncode == 0, r.stderr[-800:]
-        got = json.loads(r.stdout)
-    assert got == [c[2] for c in cases], list(zip(cases, got))
+             ["ads.example.org", "", False], ["", "example.org", False],
+             # ES-MISSED-1: by registrable domain, from the Public Suffix List
+             ["smetrics.bank.co.za", "online.bank.co.za", True], ["shop-a.github.io", "shop-b.github.io", False],
+             ["a.b.example.co.uk", "www.example.co.uk", True], ["co.za", "shop.co.za", False]]
+    # a few rules as the build makes them (tools/kinds.py psl()); the real list too, with --layer
+    small = {"normal": "com\nza\nco.za\norg\nnet\nio\ngithub.io\nuk\nco.uk", "wild": "", "except": ""}
+    tables = [small]
+    if ARGS.get("layer"):
+        tables.append(json.loads(util.read_text(os.path.join(ARGS["layer"], "extensions", "meerkat", "data", "psl.json"))))
+    for table in tables:
+        with tempfile.TemporaryDirectory() as tmp:
+            driver = os.path.join(tmp, "run.mjs")
+            with open(driver, "w", encoding="utf-8") as f:
+                f.write(f"import {{ siteName }} from {json.dumps('file://' + os.path.join(ext, 'common.js'))};\n"
+                        f"import {{ Suffixes }} from {json.dumps('file://' + os.path.join(ext, 'psl.js'))};\n"
+                        f"const suffixes = new Suffixes({json.dumps(table)});\n"
+                        f"const sameSite = new Function('siteName', 'suffixes', "
+                        f"{json.dumps(rule.group(0) + '; return sameSite;')})(siteName, suffixes);\n"
+                        f"console.log(JSON.stringify({json.dumps(cases)}.map(([h, p]) => sameSite(h, p))));\n")
+            r = subprocess.run([node, driver], capture_output=True, text=True, timeout=120)
+            assert r.returncode == 0, r.stderr[-800:]
+            got = json.loads(r.stdout)
+        assert got == [c[2] for c in cases], list(zip(cases, got))
 
 
 @test
@@ -674,7 +743,13 @@ def update_question_never_holds_up_the_watcher():
     from dadsfam_meerkat import cli, gui
     started, asked, saved = [], [], []
     state = {"layer_update": {"version": "1.0.1", "kind": "rpm", "asked": 0}}
-    fake = types.SimpleNamespace(check=lambda force: "checked", state=state, save=lambda: saved.append(1))
+    fake = types.SimpleNamespace(state=state, save=lambda: saved.append(1), offer=False)
+
+    def look(force=False, ask=False):
+        # what Updater.check does under update.lock: the real offer_due notes the question in state.json
+        fake.offer = ask and update.Updater.offer_due(fake)
+        return "checked"
+    fake.check = look
     was = (cli._updater, subprocess.Popen, gui.has_display, gui.ask, util.WINDOWS)
     cli._updater = lambda *a, **k: fake
     subprocess.Popen = lambda args, **kw: started.append((args, kw)) or types.SimpleNamespace(pid=1)
@@ -820,6 +895,29 @@ def no_empty_folders():
 
 
 @test
+def no_shared_names_called_miners():
+    """shield-verify-MISSED-1: Cloudflare's web analytics and duckdns.org names are never cryptominers, and only a rule
+    without a limit to some kinds of requests names a whole site (so a DNS failure for it counts)."""
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import kinds
+    assert kinds.whole_site("||cloudflareinsights.com^$third-party") == "cloudflareinsights.com"
+    assert kinds.whole_site("||duckdns.org^$third-party,websocket") == ""
+    assert kinds.whole_site("||coin.example^$doc") == "coin.example"           # a site's own pages: the site itself
+    assert kinds.names(["||duckdns.org^$third-party,websocket"]) == (set(), {"duckdns.org"})
+    if not ARGS.get("layer"):
+        raise Skip("the rest needs --layer")
+    table = json.loads(util.read_text(os.path.join(ARGS["layer"], "extensions", "meerkat", "data", "kinds.json")))
+    whole = {n: k for k in kinds.ORDER for n in table[k].split("\n") if n}
+    for host in ("cloudflareinsights.com", "static.cloudflareinsights.com", "duckdns.org", "myhouse.duckdns.org"):
+        assert kinds.lookup(whole, host) != "cryptominer", host
+    for line in table["patterns"].split("\n"):
+        kind, name, source = line.split("\t")
+        if kind == "cryptominer":
+            for url in ("https://static.cloudflareinsights.com/beacon.min.js", "wss://myhouse.duckdns.org/"):
+                assert not re.search(source, url, re.I), (url, source)
+
+
+@test
 def scam_only_from_scam_lists():
     """ES-3: a block on YouTube, GitHub or a hosting site counts as what it is (a tracker, an advert), never as a scam,
     unless a scam or malware list names that very address (a scam channel); a site such a list blocks whole is a scam
@@ -870,7 +968,7 @@ def layer_on_an_engine():
         e = os.path.join(tmp, "e")
         shutil.copytree(ARGS["engine"], e, copy_function=os.link, ignore=shutil.ignore_patterns("extensions", "chromedriver"))
         t = time.monotonic()
-        info = layer.apply(e, "linux", lay, "full", lay.ublock_crx(), {"engine": "test"}, lambda s: None)
+        info = layer.apply(e, "linux", lay, "full", lay.bundled_ublock(), {"engine": "test"}, lambda s: None)
         took = time.monotonic() - t
         assert brand.paths_are_ours(e, "linux")
         assert info["level"] == "full" and info["layer"] == lay.version

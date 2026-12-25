@@ -7,9 +7,13 @@ What it promises:
     allows it, and after it passed the start test (selftest.py) with DadsFam's layer on it;
   - every engine has a folder of its own and one name points to the folder in use (a link on Linux, current.txt on
     Windows), changed in one step: an open browser is never disturbed and there is never a moment without an engine;
-  - the engine before stays, to fall back to: when a new engine closes straight after starting, twice, before it has
-    once run properly (cli.watch notices), or when DadsFam's stop list names it, the engine before is used again;
-    folders that nobody has open any more are tidied away;
+  - the folder that last really ran (a browser from it ran for a minute: "confirmed") stays, to fall back to: when a
+    newer folder closes straight after starting, twice, before it has once run properly (cli.watch notices), the
+    confirmed one is used again exactly as it was, unless DadsFam's stop list names its engine or its uBlock Origin.
+    What changed is not tried again on this computer: an engine build that closed is refused here for good (a newer
+    engine is tried as normal), and so is a layer or uBlock Origin that closed an engine that runs. When DadsFam's
+    stop list names the engine in use, the confirmed folder is used again if it has the engine wanted. Folders that
+    are neither in use, nor confirmed, nor open are tidied away;
   - if the layer's words are what stops a new engine, it goes in with the engine's own words ("plain"): a security
     update never waits for DadsFam. If a new uBlock Origin is what doesn't work, it is held back and the one before it
     is used: a uBlock Origin problem never stops an engine update either;
@@ -54,6 +58,7 @@ class Problem(Exception):
 
 
 OFFLINE = "DadsFam Meerkat couldn't reach the internet. Check that you're connected, then try again."
+CLOSED = "it closed straight after starting on this computer"
 
 
 def until_words(t):
@@ -140,6 +145,10 @@ class Updater:
         rf = self.state.get("rebuild_failed")
         if isinstance(rf, dict) and rf.get("when", 0) > now + 300:
             rf["when"] = now
+        lu = self.state.get("layer_update")
+        if isinstance(lu, dict) and lu.get("asked", 0) > now + 300:
+            lu["asked"] = 0                 # asked "in the future": the question comes again at the next look
+        self.state.pop("previous", None)    # the fallback is the confirmed folder (test builds before 1.0.0 kept this)
 
     def code_is_current(self):
         if CODE != self.p.installed_version():
@@ -201,11 +210,12 @@ class Updater:
         return False
 
     def tidy(self):
-        """Engine folders that are neither in use nor the one to fall back to, and leftovers of an interrupted update."""
+        """Engine folders that are neither in use, nor open, nor the one that last really ran (the one to fall back
+        to), and leftovers of an interrupted update."""
         if not os.path.isdir(self.p.engines):
             return
         cur = self.current()
-        keep = {os.path.basename(cur) if cur else None, self.state.get("previous")}
+        keep = {os.path.basename(cur) if cur else None, self.state.get("confirmed")}
         for n in sorted(os.listdir(self.p.engines)):
             path = os.path.join(self.p.engines, n)
             if n in keep or not os.path.isdir(path) or os.path.islink(path):
@@ -271,15 +281,15 @@ class Updater:
     def ublock_options(self):
         """Every uBlock Origin we have: (version, path, bundled), newest first. Held-back and stopped ones are left out,
         except the one that came with the package, which is always the last one to try."""
-        bundled = self.layer.ublock_crx()
+        bundled = self.layer.bundled_ublock()
         paths = [bundled] if bundled else []
         store = os.path.join(self.p.data, "ublock")
         if os.path.isdir(store):
-            paths += [os.path.join(store, n) for n in sorted(os.listdir(store)) if n.endswith(".chromium.crx")]
+            paths += [os.path.join(store, n) for n in sorted(os.listdir(store)) if n.endswith(ublock.CRX)]
         held = self.state.get("ublock_held") or {}
         out = []
         for path in paths:
-            v = ublock.version_of(path)
+            v = self.ubo_version(path)
             if not v or not util.simple_version(v) or v in self.stopped("ublock"):
                 continue
             if v in held and path != bundled:
@@ -288,11 +298,21 @@ class Updater:
         out.sort(key=lambda t: (util.simple_version(t[0]), not t[2]), reverse=True)
         return out
 
+    def ubo_version(self, path):
+        """The version of a uBlock Origin file: a .crx with uBlock Origin's signature, or the package's own archive."""
+        return ublock.version_of(path, self.layer.ublock_dir())
+
     def ublock_choice(self, skip=()):
         """The newest uBlock Origin we have that is properly signed, not stopped and not held back."""
         for v, path, _ in self.ublock_options():
             if path not in skip:
                 return path
+        bundled = self.layer.bundled_ublock()
+        v = self.ubo_version(bundled) if bundled else None
+        if v and v in self.stopped("ublock"):
+            raise Problem(f"The uBlock Origin that came with DadsFam Meerkat ({v}) is on DadsFam's stop list, and no "
+                          "newer one could be fetched yet. DadsFam Meerkat tries again at its next look; please make "
+                          "sure this computer is online.")
         raise Problem("uBlock Origin is missing from the package. Please install DadsFam Meerkat again.")
 
     def hold_ublock(self, version, why):
@@ -302,7 +322,7 @@ class Updater:
         self.state.setdefault("ublock_held", {})[version] = {"when": util.now(), "why": str(why)[:300]}
         store = os.path.join(self.p.data, "ublock")
         crx = os.path.join(store, ublock.crx_name(version))
-        if os.path.isfile(crx) and os.path.dirname(crx) != os.path.dirname(self.layer.ublock_crx() or ""):
+        if os.path.isfile(crx) and os.path.realpath(store) != os.path.realpath(self.layer.ublock_dir()):
             try:
                 os.unlink(crx)
             except OSError:
@@ -332,7 +352,7 @@ class Updater:
                 util.log(f"start test: Windows wouldn't start the engine ({e})")
                 lay.restore_originals(folder)
                 raise Problem(BLOCKED) from None
-            util.log(f"start test, level {level}, uBlock Origin {ublock.version_of(crx)}: "
+            util.log(f"start test, level {level}, uBlock Origin {self.ubo_version(crx)}: "
                      f"{'passed' if ok else 'FAILED'} ({msg})")
             if ok:
                 return True, level, None
@@ -340,6 +360,8 @@ class Updater:
             lay.restore_originals(folder)
             if msg.startswith(selftest.LAYER):
                 return False, why, "layer"   # the engine ran and showed its page, so our words aren't in the way
+            if msg.startswith(selftest.ADMIN):
+                return False, why, "admin"   # an administrator's settings may be what failed it: not the words either
         return False, why, "engine"
 
     def layer_and_test(self, folder, tag, facts, levels=lay.LEVELS):
@@ -358,37 +380,69 @@ class Updater:
             ok, result, part = self._layer_and_test_with(folder, tag, facts, levels, crx)
             if ok:
                 for bad, why, _ in failures:
-                    self.hold_ublock(ublock.version_of(bad), why)
+                    self.hold_ublock(self.ubo_version(bad), why)
                 return True, result
-            if part == "engine":
+            if part in ("engine", "admin"):
                 return False, result
             failures.append((crx, result, part))
             tried.append(crx)
         for bad, why, part in failures:
             if part == "ublock":          # it couldn't even be put in: that is about uBlock Origin itself
-                self.hold_ublock(ublock.version_of(bad), why)
+                self.hold_ublock(self.ubo_version(bad), why)
         if failures and all(part == "ublock" for _, _, part in failures):
             raise lay.UblockFailed(failures[0][1])
         return False, failures[0][1] if failures else "the start test didn't run"
 
-    def previous_folder(self):
-        name = self.state.get("previous")
-        if not name or os.sep in name or "/" in name:
+    def confirmed_folder(self):
+        """The engine folder that last really ran (cli.watch saw a browser from it run for a minute), when it is still
+        here and whole."""
+        name = self.state.get("confirmed")
+        if not name or os.sep in name or "/" in name or name in (".", ".."):
             return None
         folder = os.path.join(self.p.engines, name)
         if not os.path.isfile(os.path.join(folder, eng.program(self.platform))) or not lay.info(folder).get("engine"):
             return None
         return folder
 
+    def fallback_folder(self):
+        """Where a folder that closes straight after starting goes back to: the confirmed folder, when it isn't the one
+        in use and DadsFam's stop list names neither its engine nor its uBlock Origin. Never a folder that never ran."""
+        folder = self.confirmed_folder()
+        if not folder or folder == self.current():
+            return None
+        info = lay.info(folder)
+        if self.stopped_engine(info.get("engine")) or info.get("ublock") in self.stopped("ublock"):
+            util.log(f"{os.path.basename(folder)} isn't gone back to: DadsFam's stop list names its engine or its "
+                     "uBlock Origin")
+            return None
+        return folder
+
+    # What closed straight after starting on this computer, and isn't tried here again: engine builds (by tag), and
+    # DadsFam's layer with a uBlock Origin on an engine that runs ("tag|layer|ublock").
+    def closed_here(self, kind):
+        return (self.state.get("closed_here") or {}).get(kind) or {}
+
+    def build_name(self, tag, crx):
+        return f"{tag}|{self.layer.version}|{self.ubo_version(crx) if crx else ''}"
+
+    def layer_closed_here(self, folder):
+        """Would putting this version's layer on folder (with the uBlock Origin it would get) make what closed here
+        before? Then the folder keeps the layer it has."""
+        try:
+            crx = self.ublock_choice()
+        except Problem:
+            return False
+        return self.build_name(lay.info(folder).get("engine"), crx) in self.closed_here("layer")
+
     def install_engine(self, c):
-        """Download (going on where an earlier try stopped), unpack, layer, test, switch. When the engine kept to fall
-        back to is this one (DadsFam's stop list moved off a newer one), it is used again instead of being downloaded."""
+        """Download (going on where an earlier try stopped), unpack, layer, test, switch. When the confirmed folder has
+        this engine (DadsFam's stop list moved off a newer one), it is used again instead of being downloaded."""
         os.makedirs(self.p.engines, exist_ok=True)
         self.tidy()                                   # leftovers of an update that was cut off
-        prev = self.previous_folder()
-        if prev and lay.info(prev).get("engine") == c.tag and lay.info(prev).get("sha256") == c.sha256:
-            util.log(f"engine {c.tag}: the one kept to fall back to is used again")
-            return self.back_to(prev, f"engine {c.tag} again")
+        kept = self.confirmed_folder()
+        if kept and kept != self.current() and lay.info(kept).get("engine") == c.tag and lay.info(kept).get("sha256") == c.sha256:
+            util.log(f"engine {c.tag}: the folder that last ran is used again")
+            return self.back_to(kept, f"engine {c.tag} again")
         if shutil.disk_usage(self.p.data).free < ROOM_NEEDED:
             raise Problem("There isn't enough free space on this computer. DadsFam Meerkat needs about 2 GB.")
         archive = os.path.join(self.p.downloads, c.name)
@@ -426,15 +480,16 @@ class Updater:
             raise
         if not ok:
             remove_tree(new)
-            self.failed(c.tag, level)
+            admin = str(level).startswith(selftest.ADMIN)
+            self.failed(c.tag, level, admin=admin)
             util.log(f"engine {c.tag} held back: {level}")
             raise Problem(f"The new engine ({c.tag}) didn't pass DadsFam's start test ({level}), so the one you have "
-                          "stays. It is tried again later.", held=c.tag)
-        old = self.current()
-        self.switch(folder)
-        self.state["previous"] = os.path.basename(old) if old else None
+                          "stays. It is tried again later."
+                          + (" An administrator's policy settings can stop the test: see \"Your own settings\" in "
+                             "DadsFam Meerkat's README." if admin else ""), held=c.tag)
+        self.switch(folder)          # the confirmed folder stays as it is: it is the one to go back to
         self.state["keep_downloads"] = []
-        self.state.get("failed", {}).pop(c.tag, None)
+        self.state.get("failed", {}).pop(c.tag, None)     # not "closed_here": a headless test can't clear that
         self.state.pop("quick_exits", None)
         self.save()
         try:
@@ -444,23 +499,28 @@ class Updater:
         self.tidy()
         return folder
 
-    def back_to(self, folder, why):
-        """Uses an engine folder that is already here again (the one kept to fall back to), with this version's layer
-        put on again if it carries an older one."""
-        if lay.info(folder).get("layer") != self.layer.version:
+    def back_to(self, folder, why, as_it_ran=False):
+        """Uses an engine folder that is already here again (the confirmed one), with this version's layer put on again
+        if it carries an older one; as_it_ran (after a quick exit): exactly as it last ran. It stays confirmed only if
+        it was: going back never makes a folder count as one that ran."""
+        if not as_it_ran and lay.info(folder).get("layer") != self.layer.version and not self.layer_closed_here(folder):
             return self.rebuild(why, source=folder)
         self.switch(folder)
-        self.state["previous"] = None            # going back: the engine it went back from isn't one to return to
-        self.state["confirmed"] = os.path.basename(folder)        # it was in use before
         self.state.pop("quick_exits", None)
         self.save()
         self.tidy()
         return folder
 
-    def failed(self, tag, why):
-        """An engine that didn't work out is tried again after RETRY_FAILED, three times at most."""
+    def failed(self, tag, why, admin=False):
+        """An engine that didn't work out is tried again after RETRY_FAILED, three times at most. admin: it failed while
+        an administrator's policy settings were in place and the test couldn't be kept apart from them: held and tried
+        again later, but not counted, so never refused for good on that account."""
         f = self.state.setdefault("failed", {}).setdefault(tag, {"tries": 0})
-        f.update({"tries": f["tries"] + 1, "when": util.now(), "why": why})
+        f.update({"tries": f["tries"] + (0 if admin else 1), "when": util.now(), "why": why})
+        if admin:
+            f["admin"] = True
+        else:
+            f.pop("admin", None)
         self.save()
 
     def rebuild(self, why, source=None):
@@ -474,6 +534,10 @@ class Updater:
         info = lay.info(cur)
         tag = info.get("engine")
         crx = self.ublock_choice()
+        if self.build_name(tag, crx) in self.closed_here("layer"):
+            raise Problem(f"DadsFam's layer {self.layer.version} with uBlock Origin {self.ubo_version(crx)} made the "
+                          f"browser close straight after starting on this computer, so it isn't put on engine {tag} "
+                          "again.")
         attempt = f"{self.layer.version}|{os.path.basename(cur)}|{os.path.basename(crx)}"
         rf = self.state.get("rebuild_failed") or {}
         if rf.get("attempt") == attempt and util.now() - rf.get("when", 0) < RETRY_FAILED:
@@ -510,13 +574,8 @@ class Updater:
             self.state["rebuild_failed"] = {"attempt": attempt, "when": util.now(), "why": str(level)[:300]}
             self.save()
             raise Problem(f"DadsFam's layer couldn't be put on again ({level}); the browser goes on as it was.")
-        old = self.current()
-        self.switch(folder)
-        if source is None:
-            self.state["previous"] = os.path.basename(old) if old else None     # the same engine, the layer before
-        else:
-            self.state["previous"] = None        # going back: the engine it went back from isn't one to return to
-            self.state.pop("quick_exits", None)
+        self.switch(folder)          # the confirmed folder stays as it is: it is the one to go back to
+        self.state.pop("quick_exits", None)
         self.state.pop("rebuild_failed", None)
         self.save()
         self.tidy()
@@ -539,8 +598,9 @@ class Updater:
 
     def quick_exit(self, engine_name, crashed):
         """The browser from this engine folder ended within seconds of starting. Twice in a row, before it ever ran
-        properly, and not because the person closed it (crashed): the engine before it is used again, and the new one
-        counts as failed (tried again later, three times at most). Returns True when it went back."""
+        properly, and not because the person closed it (crashed): the folder that last ran is used again, exactly as
+        it ran, and what changed since (the engine, DadsFam's layer or uBlock Origin) isn't tried on this computer
+        again. Returns True when it went back."""
         if not crashed:
             return False
         if not self.lock.take(wait=300):
@@ -562,21 +622,68 @@ class Updater:
         self.state["quick_exits"] = {"engine": engine_name, "count": count, "when": util.now()}
         self.save()
         util.log(f"the browser from {engine_name} ended straight after starting ({count})")
-        prev = self.previous_folder()
-        if count < 2 or not prev:
+        if count < 2:
             return False
-        tag = lay.info(cur).get("engine")
-        same = lay.info(prev).get("engine") == tag
+        self.kept_stop_list()
+        bad, ran = lay.info(cur), self.confirmed_folder()
+        good = lay.info(ran) if ran else {}
+        tag = bad.get("engine")
+        if not ran:
+            # nothing has run here yet, so nothing shows what is at fault, and there is nothing to go back to
+            self.set_update("problem", f"The engine ({tag}) keeps closing straight after starting. No engine has run "
+                            "on this computer before, so there is none to go back to; DadsFam Meerkat tries a newer "
+                            "engine when it comes out.")
+            return False
+        what = ("engine" if good.get("engine") != tag else "layer" if good.get("layer") != bad.get("layer")
+                else "ublock" if good.get("ublock") != bad.get("ublock") else None)
+        if what is None:
+            util.log(f"{engine_name} is what last ran here, as far as the engine, the layer and uBlock Origin go; "
+                     "nothing to go back to")
+            return False
+        closed = self.state.setdefault("closed_here", {})
+        if what == "engine":
+            closed.setdefault("engine", {})[tag] = {"when": util.now(), "folder": engine_name}
+        else:
+            closed.setdefault("layer", {})[f"{tag}|{bad.get('layer')}|{bad.get('ublock')}"] = {"when": util.now()}
+        self.save()
+        if what == "ublock" and bad.get("ublock"):
+            self.hold_ublock(bad["ublock"], "the browser closed straight after starting with it")
+        util.log(f"{engine_name}: {what} closed straight after starting on this computer; not tried here again")
+        target = self.fallback_folder()
+        if not target:
+            if what == "engine":
+                self.state["look_after_wait"] = True          # the next look comes at once, for another engine
+            self.set_update("problem", f"The newest engine ({tag}) closed straight after starting on this computer, "
+                            "and the one that last worked can't be used again (DadsFam's stop list names it, or it "
+                            "is gone), so DadsFam Meerkat looks for another engine."
+                            if what == "engine" else
+                            "The browser closed straight after starting on this computer, and the folder that last "
+                            "worked can't be used again (DadsFam's stop list names it, or it is gone). DadsFam "
+                            "Meerkat tries again with the next update.")
+            return False
         try:
-            self.back_to(prev, "the engine before it")
+            self.back_to(target, "the folder that last ran", as_it_ran=True)
         except Exception as e:  # noqa: BLE001
-            util.log(f"going back to {os.path.basename(prev)} didn't work: {type(e).__name__}: {e}")
+            util.log(f"going back to {os.path.basename(target)} didn't work: {type(e).__name__}: {e}")
             return False
-        if tag and not same:
-            self.failed(tag, "it closed straight after starting")
-        self.set_update("problem", f"The newest engine ({tag}) closed straight after starting, so DadsFam Meerkat went "
-                        "back to the one before it. It is tried again later." if not same else
-                        "DadsFam's layer didn't work with this computer, so DadsFam Meerkat went back to the one before.")
+        if what == "layer" and bad.get("layer") == self.layer.version:
+            # This version's layer stays off this engine (layer_closed_here); the starters, which only compare
+            # .layer-version with the installed version, are told that this folder is what this version uses here.
+            util.atomic_write(os.path.join(target, ".layer-version"), self.layer.version + "\n")
+        if what == "engine":
+            words = (f"The newest engine ({tag}) closed straight after starting on this computer, so DadsFam Meerkat "
+                     f"went back to the engine that last worked ({good.get('engine')}). Engine {tag} isn't used on "
+                     "this computer again; the next newer engine is tried as usual.")
+        elif what == "layer":
+            words = (f"DadsFam's layer {bad.get('layer')} made the browser close straight after starting on this "
+                     f"computer, so DadsFam Meerkat went back to the layer that last worked ({good.get('layer')}). "
+                     f"Layer {bad.get('layer')} isn't put on this engine again.")
+        else:
+            words = (f"uBlock Origin {bad.get('ublock')} made the browser close straight after starting on this "
+                     f"computer, so DadsFam Meerkat went back to uBlock Origin {good.get('ublock')}, which last "
+                     f"worked. uBlock Origin {bad.get('ublock')} isn't used again; a newer one is tried when it "
+                     "comes out.")
+        self.set_update("problem", words)
         return True
 
     # ------------------------------------------------------------------ looking for new versions
@@ -649,7 +756,7 @@ class Updater:
         """Whether GitHub's API needs asking about engines: only when GitHub's feed of releases (which costs nothing from
         the API's hourly allowance) shows one newer than the engine in use, when there is none in use, when DadsFam's
         stop list names the one in use, or when the feed can't be read."""
-        if not current_tag or self.stopped_engine(current_tag):
+        if not current_tag or self.stopped_engine(current_tag) or current_tag in self.closed_here("engine"):
             return True
         try:
             tags = eng.feed_tags(self.platform, cache=self.cache)
@@ -688,11 +795,18 @@ class Updater:
         releases = eng.list_releases(self.platform, cache=self.cache)
         found = eng.candidates(self.platform, releases, self.state.get("seen"))
         mine = util.version_key(current_tag) if current_tag else None
+        # the engine in use may be left for an older one when DadsFam's stop list names it, or when it closed straight
+        # after starting on this computer and there was nothing to go back to
+        leave = self.stopped_engine(current_tag) or current_tag in self.closed_here("engine")
         notes = []
         for c in found:
-            if mine and c.key() <= mine and not self.stopped_engine(current_tag):
+            if mine and c.key() <= mine and not leave:
                 break                                          # nothing newer than what is in use passes
             if c.refused:
+                notes.append(c)
+                continue
+            if c.tag in self.closed_here("engine"):
+                c.refused.append(CLOSED)                       # for good: a headless test passing says nothing here
                 notes.append(c)
                 continue
             f = self.state.get("failed", {}).get(c.tag)
@@ -772,7 +886,7 @@ class Updater:
             return
         held = self.state.get("ublock_held") or {}
         for n in os.listdir(store):
-            v = ublock.version_of(os.path.join(store, n)) if n.endswith(".chromium.crx") else None
+            v = self.ubo_version(os.path.join(store, n)) if n.endswith(ublock.CRX) else None
             sv = util.simple_version(v or "")
             if not sv or sv < using or v in held or v in self.stopped("ublock"):
                 try:
@@ -815,7 +929,8 @@ class Updater:
         return r.version
 
     def drop_layer_update(self):
-        """Forgets a DadsFam update that was downloaded but mustn't be installed (any more)."""
+        """Forgets a DadsFam update that was downloaded but mustn't be installed (any more). The caller holds
+        update.lock, with state.json read after taking it (check, install_layer_update)."""
         self.state.pop("layer_update", None)
         layerupdate.tidy(self.p.updates)
         try:
@@ -831,9 +946,10 @@ class Updater:
     # ------------------------------------------------------------------ what the starter and the window ask for
 
     def ready(self):
-        """Is there an engine with this version of the layer on it?"""
+        """Is there an engine with this version of the layer on it (or one that keeps an older layer because this
+        version's closed it straight after starting here)?"""
         cur = self.current()
-        return bool(cur) and lay.info(cur).get("layer") == self.layer.version
+        return bool(cur) and (lay.info(cur).get("layer") == self.layer.version or self.layer_closed_here(cur))
 
     def layer_again(self, network):
         """Before anything else in a look: DadsFam's stop list (from GitHub when network is True, otherwise the signed
@@ -847,7 +963,7 @@ class Updater:
         if not cur:
             return why
         reason = None
-        if lay.info(cur).get("layer") != self.layer.version:
+        if lay.info(cur).get("layer") != self.layer.version and not self.layer_closed_here(cur):
             reason = f"DadsFam Meerkat {self.layer.version}"
         elif self.ublock_in_use_stopped():
             reason = f"uBlock Origin {lay.info(cur).get('ublock')} is on DadsFam's stop list"
@@ -868,7 +984,7 @@ class Updater:
             self.reload()
             cur = self.current()
             if cur:
-                if lay.info(cur).get("layer") != self.layer.version:
+                if not self.ready():
                     self.layer_again(network=False)
                 self.busy = None
                 self.write_status()
@@ -895,6 +1011,13 @@ class Updater:
                                   "Please try again, or on another network.")
                 raise Problem("DadsFam's safety list couldn't be checked, so no engine was installed. "
                               "Please try again later.")
+            if not self.ublock_options():
+                # the package's uBlock Origin is on DadsFam's stop list and no newer one is here yet: the newest one
+                # uBlock Origin's page offers that may be used (ublock_choice says so when there is none)
+                try:
+                    self.check_ublock(util.now())
+                except Exception as e:  # noqa: BLE001
+                    util.log(f"first start: uBlock Origin: {type(e).__name__}: {e}")
             self.tell("looking", "Finding the newest checked engine")
             folder, notes, held = None, [], []
             for _ in range(3):
@@ -913,8 +1036,13 @@ class Updater:
                         self.save()
                     raise Problem(words_for(e), offline=net.is_offline_error(e)) from None
             if not folder and held:
-                shield = all(str((self.state.get("failed", {}).get(t) or {}).get("why", "")).startswith(selftest.LAYER)
-                             for t in held)
+                whys = [str((self.state.get("failed", {}).get(t) or {}).get("why", "")) for t in held]
+                if any(w.startswith(selftest.ADMIN) for w in whys):
+                    files = next(w for w in whys if w.startswith(selftest.ADMIN))[len(selftest.ADMIN):].split("): ", 1)[0]
+                    raise Problem(f"The newest engines ({', '.join(held)}) didn't pass DadsFam's start test while an "
+                                  f"administrator's policy settings are in place ({files}); such settings can stop the "
+                                  "test. Please ask whoever set them, or try again later.")
+                shield = all(w.startswith(selftest.LAYER) for w in whys)
                 raise Problem(f"The newest engines ({', '.join(held)}) "
                               + ("don't work with DadsFam's Shield yet" if shield else "didn't pass DadsFam's start test")
                               + ", so none was installed. Please try again later.")
@@ -934,7 +1062,7 @@ class Updater:
             self.busy = None
             self.lock.drop()
 
-    HELD = {"it didn't pass the start test": "test", "DadsFam's stop list says no": "stop"}
+    HELD = {"it didn't pass the start test": "test", "DadsFam's stop list says no": "stop", CLOSED: "closed"}
 
     def held_engine(self):
         """The newest engine that is newer than the one in use but held back (it didn't pass the start test, or DadsFam's
@@ -952,7 +1080,15 @@ class Updater:
         if kind == "stop":
             return (f"DadsFam has held back the newest engine ({tag}) while it is checked, so DadsFam Meerkat keeps the "
                     "one you have. It is tried again later.")
+        if kind == "closed":
+            return (f"The newest engine ({tag}) closed straight after starting on this computer, so DadsFam Meerkat "
+                    "keeps the one you have. The next newer engine is tried as usual.")
         why = str((self.state.get("failed", {}).get(tag) or {}).get("why", ""))
+        if why.startswith(selftest.ADMIN):
+            files = why[len(selftest.ADMIN):].split("): ", 1)[0]
+            return (f"The newest engine ({tag}) didn't pass DadsFam's start test while an administrator's policy "
+                    f"settings are in place ({files}); such settings can stop the test. DadsFam Meerkat keeps the one "
+                    "you have and tries again later.")
         if why.startswith(selftest.LAYER):
             # the engine runs, but the Shield doesn't: it dropped Manifest V2 or --load-extension, or our policies
             return (f"The newest engine ({tag}) doesn't work with DadsFam's Shield yet, so DadsFam Meerkat keeps the one "
@@ -960,9 +1096,21 @@ class Updater:
         return (f"The newest engine ({tag}) didn't pass DadsFam's start test, so DadsFam Meerkat keeps the one you have. "
                 "It is tried again later.")
 
-    def check(self, force=False):
+    def offer_due(self):
+        """Linux: whether to ask now about the DadsFam update that is ready (about once a day). Noted in state.json
+        while update.lock is held, so that nothing another updater saved is lost."""
+        lu = self.state.get("layer_update")
+        if util.WINDOWS or not isinstance(lu, dict) or util.now() - lu.get("asked", 0) <= 86400:
+            return False
+        lu["asked"] = util.now()
+        self.save()
+        return True
+
+    def check(self, force=False, ask=False):
         """The regular look for new versions; quiet, and only about once a day unless forced. When GitHub asked to wait,
-        not before that time, forced or not."""
+        not before that time, forced or not. ask (Linux, with a screen): self.offer says afterwards whether to ask
+        about a DadsFam update that is ready (offer-update)."""
+        self.offer = False
         if not self.lock.take(wait=0):
             return "busy"
         try:
@@ -978,6 +1126,7 @@ class Updater:
             if not due:
                 self.busy = None
                 self.write_status()
+                self.offer = ask and self.offer_due()
                 return "waiting" if waiting else "not due"
             problems, reached, held, waited = [], False, None, None
             if self.stop_wait:
@@ -1049,49 +1198,77 @@ class Updater:
                 self.set_update("idle", f"Up to date. Engine {waiting[0]} comes after DadsFam's 24-hour safety wait."
                                 if waiting else "Up to date.")
             self.save()
+            self.offer = ask and self.offer_due()
             return "checked"
         finally:
             self.busy = None
             self.lock.drop()
 
-    def install_layer_update(self):
+    def install_layer_update(self, version=None, wait=20):
         """Linux: the checked package to the install-update helper, through the system's password window. Windows: its
-        path, for the starter. Only when it is still newer than what is installed and not on DadsFam's stop list."""
-        lu = self.state.get("layer_update")
+        path, for the starter. Only when it is still newer than what is installed and not on DadsFam's stop list, and
+        (version, from offer-update) only when it is still the update the person was asked about. state.json is read
+        and written under update.lock, before the password window and after it, never across it: what a look saved
+        meanwhile stays."""
         kind = self.package_kind()
-        if not lu or not kind:
+        if not kind:
             return "nothing"
-        self.kept_stop_list()
-        installed = util.simple_version(self.p.installed_version())
-        if (not util.simple_version(lu.get("version", "")) or (installed and util.simple_version(lu["version"]) <= installed)
-                or lu["version"] in self.stopped("layer")):
-            util.log(f"DadsFam update {lu.get('version')} not installed: it isn't newer than "
-                     f"{self.p.installed_version()}, or DadsFam's stop list names it")
-            self.drop_layer_update()
-            return "nothing"
-        folder = os.path.join(self.p.updates, lu["version"])
+        if not self.lock.take(wait=wait):
+            util.log("DadsFam update: another update was busy; it is offered again later")
+            return "busy"
         try:
-            pkg = layerupdate.verify(folder, kind, lu["version"], self.key)
-        except (OSError, ValueError) as e:
-            util.log(f"DadsFam update {lu['version']} refused: {e}")
-            self.drop_layer_update()
-            return "refused"
+            self.reload()
+            lu = self.state.get("layer_update")
+            if not lu or (version and lu.get("version") != version):
+                if version:
+                    util.log(f"DadsFam update {version}: no longer the one that is ready; nothing installed")
+                return "nothing"
+            self.kept_stop_list()
+            installed = util.simple_version(self.p.installed_version())
+            if (not util.simple_version(lu.get("version", "")) or (installed and util.simple_version(lu["version"]) <= installed)
+                    or lu["version"] in self.stopped("layer")):
+                util.log(f"DadsFam update {lu.get('version')} not installed: it isn't newer than "
+                         f"{self.p.installed_version()}, or DadsFam's stop list names it")
+                self.drop_layer_update()
+                return "nothing"
+            folder = os.path.join(self.p.updates, lu["version"])
+            try:
+                pkg = layerupdate.verify(folder, kind, lu["version"], self.key)
+            except (OSError, ValueError) as e:
+                util.log(f"DadsFam update {lu['version']} refused: {e}")
+                self.drop_layer_update()
+                return "refused"
+        finally:
+            self.lock.drop()
         if util.WINDOWS:
             return pkg
+        v = lu["version"]
         r = subprocess.run(["pkexec", HELPER, pkg, os.path.join(folder, "SHA256SUMS"), os.path.join(folder, "SHA256SUMS.sig")],
                            capture_output=True, text=True)
-        util.log(f"install-update {lu['version']}: exit {r.returncode} {r.stderr.strip()[:300]}")
-        if r.returncode == 0:
-            self.state.pop("layer_update", None)
-            layerupdate.tidy(self.p.updates)
-            self.set_update("ready", f"DadsFam Meerkat {lu['version']} is installed. Close and open it to use it.")
-            return "installed"
+        util.log(f"install-update {v}: exit {r.returncode} {r.stderr.strip()[:300]}")
         if r.returncode in (126, 127):
             return "cancelled"
-        said = (r.stderr.strip().splitlines() or [""])[-1][:200]
-        self.set_update("problem", f"DadsFam Meerkat {lu['version']} couldn't be installed"
-                        + (f": {said}" if said else ".") + " It is offered again tomorrow.")
-        return "failed"
+        if not self.lock.take(wait=300):
+            util.log(f"install-update {v}: state.json not updated (another update stayed busy)")
+            return "installed" if r.returncode == 0 else "failed"
+        try:
+            self.reload()
+            still = (self.state.get("layer_update") or {}).get("version") == v
+            if r.returncode == 0:
+                if still:
+                    self.state.pop("layer_update", None)
+                    layerupdate.tidy(self.p.updates)
+                else:
+                    layerupdate.tidy(self.p.updates, (self.state.get("layer_update") or {}).get("version"))
+                self.set_update("ready", f"DadsFam Meerkat {v} is installed. Close and open it to use it.")
+                return "installed"
+            if still:
+                said = (r.stderr.strip().splitlines() or [""])[-1][:200]
+                self.set_update("problem", f"DadsFam Meerkat {v} couldn't be installed"
+                                + (f": {said}" if said else ".") + " It is offered again tomorrow.")
+            return "failed"
+        finally:
+            self.lock.drop()
 
 
 def remove_tree(path):

@@ -178,10 +178,14 @@ def scene(releases, inis, files, tags=None, stop=None, tamper=None, layer=None, 
     ubo = jread("/probe/ubo-latest.json")
     os.makedirs(f"{SITE}/api.github.com/repos/gorhill/uBlock/releases")
     shutil.copyfile("/probe/ubo-latest.json", f"{SITE}/api.github.com/repos/gorhill/uBlock/releases/latest")
-    crx = [n for n in os.listdir(f"{LIB}/layer/ublock") if n.endswith(".crx")][0]
-    have = crx[len("uBlock0_"):-len(".chromium.crx")]            # the package's uBlock Origin is the newest here
+    # the package's uBlock Origin (a plain archive made from the .crx its author signed) is the newest here; its .crx,
+    # from the work folder's downloads, is what GitHub would give for that version
+    bundled = [n for n in os.listdir(f"{LIB}/layer/ublock") if n.endswith(".dadsfam.zip")][0]
+    have = bundled[len("uBlock0_"):-len(".dadsfam.zip")]
     write(f"{SITE}/github.com/gorhill/uBlock/releases.atom", atom("gorhill/uBlock", [(have, ubo["published_at"])]))
-    fmap[f"github.com/gorhill/uBlock/releases/download/{have}/{crx}"] = f"{LIB}/layer/ublock/{crx}"
+    crx = f"uBlock0_{have}.chromium.crx"
+    if os.path.exists(f"/ubo/{crx}"):
+        fmap[f"github.com/gorhill/uBlock/releases/download/{have}/{crx}"] = f"/ubo/{crx}"
     write(f"{SITE}/github.com/ungoogled-software/ungoogled-chromium/tags.atom", tags or open("/probe/uc-tags.atom").read())
     if dadsfam:
         s, sig = stop or (open("/src/updates/stoplist.json", "rb").read(), open("/src/updates/stoplist.json.sig", "rb").read())
