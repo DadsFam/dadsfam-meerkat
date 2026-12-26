@@ -405,14 +405,16 @@ Each release is published as a GitHub pre-release first, and only marked as the 
 tried on real Fedora, Arch and Windows 11 computers. The updater reads only the latest (non-pre-release) release, so
 people get it only then.
 
-## Before the first publication
+## Published
 
-- Put `updates/stoplist.json` and `updates/stoplist.json.sig` on the `main` branch of
-  github.com/DadsFam/dadsfam-meerkat. Until they are there, DadsFam Meerkat uses the signed copy in its package, so a
-  new stop list only reaches people once GitHub has it.
-- DadsFam updates need a GitHub release tagged `vX.Y.Z` that carries the six release files.
-- Afterwards, `python3 -I tests/real-github.py NEW_FOLDER --no-download` should show DadsFam's stop list coming from
-  GitHub (no longer the signed copy), and DadsFam Meerkat's feed and API showing the release.
+github.com/DadsFam/dadsfam-meerkat is public since 26 December 2026; 1.1.1 is its first release. For each release:
+
+- `updates/stoplist.json` and `updates/stoplist.json.sig` on the `main` branch are what every DadsFam Meerkat reads: a
+  new stop list reaches people as soon as it is pushed there.
+- The release is tagged `vX.Y.Z`, on the commit its source package was made from, and carries the six release files.
+- Afterwards, `python3 -I tests/real-github.py NEW_FOLDER --no-download` shows what the updater sees on GitHub, and the
+  version before it, freshly installed, should offer the new one and install it.
+- 1.1.1 went to everybody straight away, before it ran on a real Windows PC; its release page says so.
 
 ## Known limits
 
