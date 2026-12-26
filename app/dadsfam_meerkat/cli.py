@@ -161,6 +161,41 @@ def _ended_badly(prefs, before):
     return (data.get("profile") or {}).get("exit_type") not in ("Normal", "SessionEnded")
 
 
+def _engine_soon(pid, engines):
+    """_engine_of, but the starter may need a moment before it turns into the engine (it starts the watcher first)."""
+    end = time.monotonic() + 5
+    while True:
+        name = _engine_of(pid, engines)
+        if name or time.monotonic() > end or not util.WINDOWS and not os.path.exists(f"/proc/{pid}"):
+            return name
+        time.sleep(0.1)
+
+
+def _profile_time(prefs):
+    try:
+        return os.path.getmtime(prefs)
+    except OSError:
+        return None
+
+
+def _first_minute(pid, places):
+    """Watches one start by itself, while another watcher is at work: that one can still belong to the browser that was
+    closed a moment ago to use a new engine, and must not hide that this start fails (or that it works)."""
+    engine, started = _engine_soon(pid, places.engines), time.monotonic()
+    prefs = os.path.join(places.profile, "Default", "Preferences")
+    before = _profile_time(prefs)
+    while engine and time.monotonic() - started < 60:
+        if not _alive(pid, places.engines):
+            if time.monotonic() - started < 20:
+                time.sleep(2)                      # its helpers end with it
+                if not _any_of_ours(places.engines):
+                    _updater().quick_exit(engine, _ended_badly(prefs, before))
+            return
+        time.sleep(1)
+    if engine:
+        _updater().browser_ran(engine)
+
+
 def watch(pid):
     """Looks for updates while a browser is open: soon after it starts, then about once a day (every hour it asks
     whether a look is due, so a look GitHub asked to put off happens soon after the time it gave). One watcher per person;
@@ -184,8 +219,12 @@ def watch(pid):
     with open(pids_file, "a", encoding="ascii") as f:
         f.write(f"{pid}\n")
     lock = util.Lock(os.path.join(places.data, "watch.lock"))
-    if not lock.take(wait=0):
-        return 0                                   # the one that is watching takes this browser too
+    if not lock.take(wait=0):                      # the one that is watching takes this browser too
+        try:
+            _first_minute(pid, places)
+        except Exception as e:  # noqa: BLE001
+            util.log(f"watch: {type(e).__name__}: {e}")
+        return 0
     try:
         if util.WINDOWS:
             try:
@@ -194,12 +233,9 @@ def watch(pid):
                     util.log("DadsFam's policy key had been changed; it was put back")
             except Exception as e:  # noqa: BLE001
                 util.log(f"policy key: {type(e).__name__}: {e}")
-        engine = _engine_of(pid, places.engines)
+        engine = _engine_soon(pid, places.engines)
         prefs = os.path.join(places.profile, "Default", "Preferences")
-        try:
-            before = os.path.getmtime(prefs)
-        except OSError:
-            before = None
+        before = _profile_time(prefs)
         started = time.monotonic()
         while time.monotonic() - started < 20 and browsers():      # the browser starts first
             time.sleep(1)

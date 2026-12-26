@@ -25,6 +25,7 @@ for tag in 159.0.8154.107-1 159.0.8154.112-1; do
 done
 args+=(-v "$src:/src:ro,z" -v "$rel:/rel:ro,z" -v "$work/dl/probe-153845:/probe:ro,z" -v "$out:/out:z")
 [ -n "$next" ] && args+=(-v "$next:/next:ro,z")
+[ -n "${ONLY_GO_BACK:-}" ] && args+=(-e ONLY_GO_BACK=1)
 [ -n "${ONLY_UPDATE:-}" ] && args+=(-e ONLY_UPDATE=1 -e "VIA=${VIA:-}")
 [ -n "${OVERLAY_APP:-}" ] && args+=(-e OVERLAY_APP=1)
 for d in "$work"/dl/ubo-*; do args+=(-v "$d:/dl/${d##*/}:ro,z"); done

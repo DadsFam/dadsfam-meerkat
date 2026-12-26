@@ -90,8 +90,8 @@ $("choose").addEventListener("submit", async ev => {
     $("primary").value = "";
     $("choose").hidden = true;
     say("Meerkat closes now, and opens again by itself in a moment…", true);
-    chrome.storage.local.set({ bringOver: "done" });
-    history.replaceState(null, "", "#away");       // this tab comes back too: it then makes room for the one with #done
+    // this tab comes back too after the restart: it then makes room for the one with #done
+    chrome.storage.local.set({ bringOver: "done", bringAway: Date.now() });
     // still here after a while: it couldn't close (the helper wrote down why)
     setTimeout(async () => { const p = await helper({ what: "peek" }); busy = false; say(""); if (p?.last) show(p.last); else look(); }, 60000);
     return;
@@ -122,13 +122,15 @@ async function elsewhere() {
 }
 
 (async () => {
-  if (location.hash == "#away") {
-    if (await elsewhere()) return chrome.tabs.remove((await chrome.tabs.getCurrent()).id);
-    history.replaceState(null, "", location.pathname);
-  }
+  const { bringAway } = await chrome.storage.local.get("bringAway");
   if (location.hash == "#done") {
+    if (bringAway) setTimeout(() => chrome.storage.local.remove("bringAway"), 15000);
     const r = await helper({ what: "peek" });
     if (r?.last) { say(""); return show(r.last); }
+  } else if (Date.now() - (bringAway || 0) < 600000 && performance.getEntriesByType("navigation")[0]?.type != "navigate") {
+    // brought back by the restart, not opened by the person just now
+    if (await elsewhere()) return chrome.tabs.remove((await chrome.tabs.getCurrent()).id);
+    chrome.storage.local.remove("bringAway");
   }
   look();
 })();

@@ -8,6 +8,7 @@ starts it with the mounts below). Runs as root; the browser and the updater run 
 
   /src      this source (read only)          /rel      the 1.0.0 release folder (rpm, pkg.tar.zst)
   /next     a newer release, signed with Meerkat's real key outside the container
+  ONLY_GO_BACK=1  only an engine that dies on this computer, and going back to the one that last ran
   ONLY_UPDATE=1  only the way from /rel to /next, with a person's own things in it (Arch, or VIA=package: with the
             package manager, as people do by hand)
   /engines  the real engine archives 159.0.8154.107-1 and .112-1      /probe  real records saved from GitHub
@@ -264,8 +265,9 @@ class Browser:
     """The installed starter on a private X screen with a debugging port, opening the parent's Shield test page
     (tests/shield-page), every name sent to that page's server."""
 
-    def __init__(self, port=9222):
+    def __init__(self, port=9222, watch=False):
         self.port, self.version = port, {}
+        self.env = [e for e in ENV if not (watch and e.startswith("DADSFAM_MEERKAT_NO_WATCH"))]
 
     def start(self, page="http://127.0.0.1:8099/"):
         self.x = subprocess.Popen(["runuser", "-u", "person", "--", "Xvfb", ":77", "-screen", "0", "1280x800x24", "-nolisten", "tcp"],
@@ -273,7 +275,7 @@ class Browser:
         time.sleep(1.5)
         self.log = open(f"{OUT}/browser-{int(time.time())}.log", "w")
         self.page_lines = len(open(f"{OUT}/page.log").read().splitlines()) if os.path.exists(f"{OUT}/page.log") else 0
-        self.p = subprocess.Popen(["runuser", "-u", "person", "--"] + ENV + ["DISPLAY=:77", "/usr/bin/dadsfam-meerkat",
+        self.p = subprocess.Popen(["runuser", "-u", "person", "--"] + self.env + ["DISPLAY=:77", "/usr/bin/dadsfam-meerkat",
                                   f"--remote-debugging-port={self.port}", "--password-store=basic",
                                   "--ignore-certificate-errors",      # the page server's throwaway https, tests only
                                   "--host-resolver-rules=MAP * 127.0.0.1:8099, EXCLUDE localhost, EXCLUDE 127.0.0.1", page],
@@ -557,13 +559,54 @@ def t_browser(label, before=None, live_status=False):
     return total
 
 
+def run_a_minute():
+    """The browser with its update watcher, open for more than a minute: from then on its engine counts as one that
+    works here, and is the one to go back to."""
+    b = Browser(watch=True)
+    b.start()
+    for _ in range(100):
+        time.sleep(1)
+        if state().get("confirmed") == current():
+            break
+    b.stop()
+    record(f"{DISTRO}: an engine that ran for a minute is the one to go back to", state().get("confirmed") == current(),
+           f"in use {current()}, confirmed {state().get('confirmed')}")
+
+
+def t_go_back():
+    """A new engine that passes the start test but dies on this computer, twice in a row."""
+    ran, new = state().get("confirmed"), None
+    engine_scene(list(REAL), f"{E112} is out too")
+    meerkat("check", "--force", timeout=1500)
+    new, seen = current(), []
+    for _ in range(2):
+        b = Browser(watch=True)
+        b.start()
+        time.sleep(12)
+        sh(["pkill", "-KILL", "-f", f"{DATA}/engines?/"], check=False)       # as a crash does: nothing is closed properly
+        b.stop()
+        time.sleep(25)                             # the watcher waits, looks what happened, and may go back
+        seen.append(current())
+    log = [line for line in open(f"{DATA}/update.log").read().splitlines() if "straight after" in line]
+    record(f"{DISTRO}: a new engine that dies twice straight after starting: the one that last ran is used again",
+           new != ran and new.startswith(E112) and seen == [new, ran], f"{ran} -> {new} -> {seen}; {log}; people see {status().get('update')}")
+    meerkat("check", "--force", timeout=900)
+    record(f"{DISTRO}: and the bad one isn't tried here again", current() == ran, current())
+    b = Browser()
+    b.start()
+    time.sleep(8)
+    after = keep.look(b.port, jread(f"{DATA}/engine/meerkat-engine.json", {})["extensions"]["meerkat"])
+    b.stop()
+    record(f"{DISTRO}: after going back, bookmarks, passwords and settings are all there", after == keep.WANT, after if after != keep.WANT else "")
+
+
 def t_engine_update():
     before, prefs = current(), os.path.exists(f"{PROFILE}/Default/Preferences")
     meerkat("check", "--force", timeout=1500)
     cur, st, s = current(), state(), status()
     kept = bool(before) and os.path.isdir(f"{DATA}/engines/{before}")
     record(f"{DISTRO}: engine update {E107} -> {E112}", bool(cur) and cur.startswith(E112) and kept and prefs,
-           f"now {cur}; previous {st.get('previous')} kept {kept}; update says {s.get('update')}")
+           f"now {cur}; the one before kept {kept} (confirmed {st.get('confirmed')}); update says {s.get('update')}")
 
 
 def t_refusals():
@@ -798,8 +841,8 @@ def t_first_start_github():
 
 
 def next_version():
-    """The version of the newer release, from its source archive's name."""
-    return next(re.fullmatch(r"dadsfam-meerkat-([0-9.]+)\.tar\.gz", n)[1] for n in sorted(os.listdir("/next")) if n.endswith(".tar.gz"))
+    """The version of the newer release, from its rpm's name."""
+    return next(re.fullmatch(r"dadsfam-meerkat-([0-9.]+)-1\.x86_64\.rpm", n)[1] for n in sorted(os.listdir("/next")) if n.endswith(".rpm"))
 
 
 def t_layer_update():
@@ -875,9 +918,10 @@ def t_kept(update):
     after, answer = keep.look(b.port, mid), keep.helper(b.port, mid)
     sh(["env", "DISPLAY=:77", "import", "-window", "root", f"{OUT}/after-update.png"], check=False)
     b.stop()
+    lost = keep.lost_on_disk(disk, keep.on_disk(PROFILE))
     ver = open(f"{LIB}/VERSION").read().strip()
     record(f"{DISTRO}: {old} -> {ver} keeps bookmarks, passwords, history and settings", ver != old and after == keep.WANT
-           and keep.same_on_disk(disk, keep.on_disk(PROFILE)), after if after != keep.WANT else "the password's lock and every visit unchanged too")
+           and not lost, lost or (after if after != keep.WANT else "the password's lock and every visit unchanged too"))
     record(f"{DISTRO}: after the update the page can ask Meerkat's helper", isinstance(answer, dict) and answer.get("allowed") is True
            and "wasn't found" in str(answer.get("says")), answer)
 
@@ -961,10 +1005,21 @@ def main():
             t_browser("engine .112")
             t_kept(t_layer_update if DISTRO == "fedora" and os.environ.get("VIA") != "package" else t_package_update)
             t_browser("engine .112, after the update")
+    elif os.environ.get("ONLY_GO_BACK") == "1":
+        engine_scene([E107], f"only {E107} is out")
+        if t_first_run(E107):
+            b = Browser()
+            b.start()
+            time.sleep(8)
+            keep.plant(b.port, jread(f"{DATA}/engine/meerkat-engine.json", {})["extensions"]["meerkat"])
+            b.stop()
+            run_a_minute()
+            t_go_back()
     elif DISTRO == "fedora":
         engine_scene([E107], f"only {E107} is out")
         if t_first_run(E107):
             counts = t_browser("engine .107", live_status=True)
+            run_a_minute()
             engine_scene(list(REAL), f"{E112} is out too")
             t_engine_update()
             t_browser("engine .112", before=counts)

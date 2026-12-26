@@ -1010,6 +1010,24 @@ def older_amd_cards_get_plain_buffers():
         pass
 
 
+@test
+def the_watcher_waits_for_the_engine():
+    from dadsfam_meerkat import cli
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = os.path.join(os.path.realpath(tmp), "engines", "1.0_test")
+        os.makedirs(folder)
+        shutil.copy2(shutil.which("sleep"), os.path.join(folder, "chrome"))
+        p = subprocess.Popen(["sh", "-c", 'sleep 0.6; exec "$0" 5', os.path.join(folder, "chrome")])       # a starter
+        try:
+            assert cli._engine_of(p.pid, os.path.dirname(folder)) is None
+            assert cli._engine_soon(p.pid, os.path.dirname(folder)) == "1.0_test"
+        finally:
+            p.kill()
+            p.wait()
+        t = time.monotonic()
+        assert cli._engine_soon(p.pid, os.path.dirname(folder)) is None and time.monotonic() - t < 1     # already gone
+
+
 # ------------------------------------------------------------------------------------------------ bringing things over
 
 @test

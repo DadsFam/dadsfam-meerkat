@@ -4,12 +4,14 @@
 settings of the engine and of the extensions (used by run.py here and by tests/wine/run.py, in their containers only).
 
 plant() and look() need a running browser with a debugging port; on_disk() a closed one."""
+import http.server
 import json
 import os
 import shutil
 import sqlite3
 import sys
 import tempfile
+import threading
 import time
 import urllib.request
 
@@ -35,7 +37,22 @@ def ask(port, match, code, wait=30):
         return f"{type(e).__name__}: {e}"
 
 
+class Page(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("content-type", "text/html")
+        self.end_headers()
+        self.wfile.write(b"<!doctype html><title>Visited before the update</title><p>Hello")
+
+    def log_message(self, *a):
+        pass
+
+
 def plant(port, meerkat):
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 8771), Page)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    tab(port, "http://127.0.0.1:8771/a-visit")
+    server.shutdown()
     tab(port, "chrome://bookmarks/")
     ask(port, "chrome://bookmarks", """(async () => { await chrome.bookmarks.create({parentId: "1", title: "Kept bookmark", url: "https://kept.example/"});
         const f = await chrome.bookmarks.create({parentId: "1", title: "Kept folder"});
@@ -98,7 +115,14 @@ def on_disk(profile):
     return out
 
 
-def same_on_disk(before, after):
-    """The password still locked with the same key and unchanged, and every visit still there."""
-    return (before["Login Data"] == after["Login Data"] and bool(before["Login Data"]) and before["key"] == after["key"]
-            and bool(before["History"]) and not set(before["History"]) - set(after["History"]))
+def lost_on_disk(before, after):
+    """What isn't as it was: the password must be locked with the same key and unchanged, and every visit still there."""
+    out = []
+    if not before["Login Data"] or before["Login Data"] != after["Login Data"]:
+        out.append(f"passwords: {len(before['Login Data'])} before, {len(after['Login Data'])} after, or changed")
+    if before["key"] != after["key"]:
+        out.append("the key that locks passwords changed")
+    if not any("/a-visit" in u for u, _ in before["History"]):
+        out.append("the visit wasn't there to begin with")
+    gone = set(before["History"]) - set(after["History"])
+    return out + ([f"{len(gone)} visits gone"] if gone else [])

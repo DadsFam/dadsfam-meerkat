@@ -592,7 +592,7 @@ def t_updater():
 
 def t_layer_update():
     old = open(f"{PROG}/VERSION").read().strip()
-    new = next(re.fullmatch(r"dadsfam-meerkat-([0-9.]+)\.tar\.gz", n)[1] for n in sorted(os.listdir("/next")) if n.endswith(".tar.gz"))
+    new = next(re.fullmatch(r"dadsfam-meerkat-([0-9.]+)-1\.x86_64\.rpm", n)[1] for n in sorted(os.listdir("/next")) if n.endswith(".rpm"))
     names = sorted(n for n in os.listdir("/next") if os.path.isfile(f"/next/{n}"))
     assets = [{"name": n, "size": os.path.getsize(f"/next/{n}"), "path": f"/next/{n}",
                "browser_download_url": f"https://github.com/DadsFam/dadsfam-meerkat/releases/download/v{new}/{n}"} for n in names]
@@ -655,9 +655,10 @@ def t_kept():
     after, answer = keep.look(9333, mid), keep.helper(9333, mid)
     shot("after-update")
     close_browser()
+    lost = keep.lost_on_disk(disk, keep.on_disk(f"{DATA}/User Data"))
     ver = open(f"{PROG}/VERSION").read().strip()
     record(f"{old} -> {ver} keeps bookmarks, passwords, history and settings", ver != old and after == keep.WANT
-           and keep.same_on_disk(disk, keep.on_disk(f"{DATA}/User Data")), after if after != keep.WANT else "the password's lock and every visit unchanged too")
+           and not lost, lost or (after if after != keep.WANT else "the password's lock and every visit unchanged too"))
     record("after the update the page can ask Meerkat's helper", isinstance(answer, dict) and answer.get("allowed") is True
            and "wasn't found" in str(answer.get("says")), answer)
 
