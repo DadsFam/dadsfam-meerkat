@@ -29,7 +29,7 @@ import subprocess
 import sys
 import time
 
-from . import edgedata, layercheck, olddata, selftest, util
+from . import edgedata, layer, layercheck, olddata, selftest, util
 from .olddata import NeedsPrimary, OldProblem
 
 NAME = "za.co.dadsfam.meerkat"
@@ -373,10 +373,9 @@ class Job:
             shutil.rmtree(tabs, ignore_errors=True)
         elif os.path.isdir(tabs):
             util.rename(tabs, aside)
-        ext = os.path.join(engine, "extensions")
         cmd = [os.path.join(engine, "chrome.exe" if util.WINDOWS else "chrome"), *self.headless,
                f"--user-data-dir={self.p.profile}", "--no-first-run", "--no-default-browser-check",
-               "--load-extension=" + ",".join(os.path.join(ext, n) for n in ("meerkat", "look", "ublock")),
+               "--load-extension=" + ",".join(layer.extension_dirs(engine)),
                "--host-resolver-rules=MAP * ~NOTFOUND", "--no-pings", *selftest.EXTRA, "about:blank"]
         proc, cdp = layercheck._start(cmd, subprocess.DEVNULL, dict(os.environ))
         try:

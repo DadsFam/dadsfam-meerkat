@@ -26,7 +26,7 @@
  * are open: the Shield's "off for this site" switch in a private window goes to it, and lasts only as long as the
  * private windows. */
 
-import { UBO, dayKey, hostOf, siteName, total, zero } from "./common.js";
+import { MENU, UBO, dayKey, hostOf, siteName, total, zero } from "./common.js";
 import { Kinds } from "./kinds.js";
 import { Suffixes } from "./psl.js";
 
@@ -277,6 +277,10 @@ function flushDays() {
 
 const shown = new Map();   // tab id -> icon state now on the button, so the picture is only set when it changes
 
+// DadsFam's own top bar draws the number itself, from the title (layer/pages/top.js knows these words); the engine's bar
+// has it painted on the button. DadsFam's menu is there only with DadsFam's bar.
+let ownBar = false;
+
 function paint(tabId) {
   const t = tabs.get(tabId);
   const n = t ? total(t.counts) : 0;
@@ -289,7 +293,7 @@ function paint(tabId) {
     : t?.stopped ? "Shield: this page was stopped"
     : n ? `Shield: ${n} ${n == 1 ? "thing" : "things"} stopped on this page` : "Shield: nothing to stop on this page so far";
   const done = () => {};
-  chrome.action.setBadgeText({ tabId, text }).catch(done);
+  chrome.action.setBadgeText({ tabId, text: ownBar ? "" : text }).catch(done);
   chrome.action.setBadgeBackgroundColor({ tabId, color: COLOUR[state] }).catch(done);
   chrome.action.setBadgeTextColor?.({ tabId, color: "#ffffff" })?.catch(done);
   chrome.action.setTitle({ tabId, title }).catch(done);
@@ -300,12 +304,17 @@ function paint(tabId) {
 }
 
 // Whether uBlock Origin is switched off or removed: the button then says so on every tab, in amber
+const paintAll = () => chrome.tabs.query({}).then(all => { for (const x of all) paint(x.id); }).catch(() => {});
+
 let uboDown = false;
 function uboChanged(down) {
   if (down === uboDown) return;
   uboDown = down;
-  chrome.tabs.query({}).then(all => { for (const x of all) paint(x.id); }).catch(() => {});
+  paintAll();
 }
+// (at the browser's start the menu may come a moment after this extension)
+const seeBar = () => ownBar || chrome.management.get(MENU).then(() => { ownBar = true; paintAll(); }, () => {});
+for (const wait of [0, 500, 2000, 8000]) setTimeout(seeBar, wait);
 chrome.management.get(UBO).then(u => uboChanged(!u.enabled), () => uboChanged(true));
 for (const [event, down] of [["onEnabled", false], ["onInstalled", false], ["onDisabled", true]])
   chrome.management[event].addListener(e => { if (e.id === UBO) uboChanged(down); });

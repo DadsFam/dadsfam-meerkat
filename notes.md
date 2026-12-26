@@ -135,7 +135,7 @@ licences, so Meerkat doesn't use it.
 
 ## The layer test (every new engine, every new uBlock Origin)
 
-`app/dadsfam_meerkat/layercheck.py` starts the engine without a window, with a throwaway profile, the three extensions
+`app/dadsfam_meerkat/layercheck.py` starts the engine without a window, with a throwaway profile, DadsFam's extensions
 and the installed policies. It talks to the engine over two pipes it hands to it (`--remote-debugging-pipe`; on
 Windows the pipe handles are named with `--remote-debugging-io-pipes`), never over a network port, so no other account
 or program on the computer can reach that engine; on Linux it also runs in a network namespace of its own when the
@@ -143,7 +143,7 @@ system allows one. The engine closes itself when the pipes close, so it ends wit
 it to close before anything is cleaned up (a killed engine used to leave a crash report in ~/.config/chromium).
 
 It checks:
-1. All three extensions are on (the look is a theme, so it is checked with `chrome.management`), and Meerkat's
+1. All extensions are on (the look is a theme, so it is checked with `chrome.management`), and Meerkat's
    background and uBlock Origin's background page are running.
 2. uBlock Origin answers the bridge and has DadsFam's lists on.
 3. A test page, answered by the test itself, asks for three advert addresses. At least one must fail with
@@ -151,6 +151,11 @@ It checks:
 4. Every DadsFam policy is on the engine's policy page. The essential ones (Shield DNS and the closed policy test page)
    must have no error.
 5. `chrome://policy/test` lands on the normal policy page.
+6. The engine's main pages open with DadsFam's look (`check_pages`).
+7. DadsFam's top bar works, where it was put in (`check_top`): drawn with all its parts, the Shield's button with its
+   words, the address of the tab, typing, back, and DadsFam's menu on its button.
+
+6 and 7 are about looks: an engine that fails only there is tried again at the next level (see "The look, in levels").
 
 Nothing leaves the computer: every name is made to fail to resolve. An engine that fails is "held back": the old one
 stays, and people see the reason in plain words.
@@ -163,7 +168,7 @@ Measured on engine 159.0.8154.112-1: **pass in 18.9 s**. Engines that must be re
   engine (lists missing: …)".
 
 ungoogled-chromium has no switch that turns Manifest V2 off. The first two cases are therefore made with engine
-switches that leave out uBlock Origin, or all three extensions. People would see the same thing from an engine that
+switches that leave out uBlock Origin, or all the extensions. People would see the same thing from an engine that
 dropped Manifest V2 or `--load-extension`.
 
 ## What people see when an engine is held back
@@ -371,12 +376,53 @@ look for crash dumps (`coredumpctl list chrome`). `tests/start-time.py` measures
   engine's own for Firefox and files.
 - The start page offers it once. "Not now" and the cross are remembered; Safety settings keeps the button.
 
-## The look on the engine's own pages
+## The look, in levels
+
+An engine is never held back for its looks. `layer.LEVELS` are tried in this order, each with the whole start test, and the
+first that passes is kept (`meerkat-engine.json`, "level"):
+
+| Level | Top bar and main menu | The engine's pages, menus' colours | Words and pictures |
+|---|---|---|---|
+| `full` | DadsFam's | DadsFam's | DadsFam's |
+| `bar` | the engine's own, as in 1.1 | DadsFam's | DadsFam's |
+| `words` | the engine's own | the engine's own | DadsFam's |
+| `plain` | the engine's own | the engine's own | the engine's own |
 
 `pages.py` says how the styles get into `resources.pak`. Nothing is found by number or short name, because those change
 with every engine; what isn't found is written to the log ("not found in this engine: ..."), so look there after an
-engine update. `layercheck.check_pages` opens the main pages in every start test. Levels: "full", then "words" (the
-engine's own pages, DadsFam's words and pictures).
+engine update. `layercheck.check_pages` opens the main pages in every start test.
+
+`colours.py` changes the colours of the engine's menus and small windows. They are a table in the program itself (chrome,
+chrome.dll), found by their values and only when all are there exactly once; otherwise they stay as they are, which is no
+failure.
+
+## The top bar and the main menu
+
+Chromium can draw its toolbar as a page (`chrome://webui-toolbar.top-chrome`), with the features `InitialWebUI` and
+`WebUIToolbar`. Google hasn't switched it on yet; DadsFam does (engines 158 and later have all its parts). That makes it
+possible without compiling anything:
+
+- `top.py` puts `layer/pages/top.css` into the parts of that page, found by their own names (`top.NEEDED`), and
+  `layer/pages/top.js` at the end of its script. One part missing: no bar, level "bar".
+- The menu is an extension, `layer/extensions/menu/`. top.js sends a click on the menu button to it. It has no rights on
+  websites. Its own button is laid unseen over the menu button, because the engine hangs an extension's window on its
+  button. The policies pin it. In private windows it isn't let in, and the engine's own menu opens there.
+- The folder `extensions/menu` in an engine is the sign for the starters: only when it is there do they switch the two
+  features on and load the menu. So the engine's own bar comes back by just leaving that folder out.
+- The Shield's number: the engine paints an extension's number into the button's small picture, which covered the shield
+  on this bar. So with DadsFam's menu there, `background.js` paints none, and top.js makes the number from the words of
+  the button's title. Change those words in both (`tests/quick.py` checks that they fit).
+- `--classic-top` (all starters) leaves the bar and the menu out for one start.
+- **The emergency switch:** `"top"` in `updates/stoplist.json` is a list like `"engine"`: a release tag, an engine number,
+  a whole version such as "160", or "all". Such engines get their own bar back at the next look for updates, without being
+  held back. `python3 -I tools/sign_stoplist.py KEY --top all`, then push both files; `--allow all` takes it back. Meerkats
+  before 1.2.0 ignore it.
+- After an engine update, read the updater's log for "not found in this engine", and run `tests/top-run.sh`.
+- Faults of the engine's new bar that top.js mends: the address not staying selected when a page comes in just after
+  Ctrl+L, and F6 not selecting it (engine 159). Take them out when Chromium has mended them.
+
+What can't be had this way: the shape of the tabs, the toolbar's height, and round corners on the menu and the Shield's
+panel (the engine makes the windows of extensions square in compiled code, `ExtensionPopup`).
 
 ## Metered connections (planned)
 
@@ -387,7 +433,7 @@ first start always downloads.
 
 ## When Manifest V2 or --load-extension goes
 
-uBlock Origin (the full version) is a Manifest V2 extension, and the starter loads all three extensions with
+uBlock Origin (the full version) is a Manifest V2 extension, and the starter loads DadsFam's extensions with
 `--load-extension`. Both are kept in ungoogled-chromium for now, but Chromium is removing them. The layer test already
 refuses an engine without them ("held back", the old engine stays), and the 14- and 21-day warnings follow. The plan for
 that day, in order of preference:
@@ -418,8 +464,13 @@ github.com/DadsFam/dadsfam-meerkat is public since 26 December 2026; 1.1.1 is it
 
 ## Known limits
 
-- Chromium's own tabs, address bar, menus and dialogs keep Chromium's shapes. Only their colours, words and pictures
-  are DadsFam's. Changing the shapes would mean compiling Chromium, which this project doesn't do.
+- The tabs, right-click menus and dialogs keep Chromium's shapes; only their colours, words and pictures are DadsFam's.
+  The main menu and the Shield's panel have square corners. Changing that would mean compiling Chromium, which this
+  project doesn't do.
+- The top bar is a part of Chromium that isn't finished. It may change with any engine; then that engine has its own bar
+  until DadsFam's fits again (see "The look, in levels").
+- The number on the button of an extension that people add themselves sits closer to its picture than in Chromium's old
+  bar, because the engine draws it that way in the new one.
 - ungoogled-chromium doesn't sign its builds, so there is no signature to check. Each build is checked against two
   separate records: GitHub's checksum and ungoogled-chromium's list of builds. An attacker who controlled both, or
   ungoogled-chromium's own build machines, could still get a bad engine through. The 24-hour wait and DadsFam's

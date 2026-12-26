@@ -69,7 +69,9 @@ async function updates() {
   const st = engineState(s);
   const checked = s.checked ? ` Last checked ${since(s.checked)}.` : "";
   const words = st.words && st.words != "Up to date." ? " " + st.words : " It only uses an engine that passes its checks.";
-  $("updates-text").textContent = `DadsFam Meerkat ${s.layer || layer} on engine ${s.engine || "?"}.` + checked + words;
+  // a new engine on which DadsFam's top bar and main menu don't work is used at once, with its own (app/dadsfam_meerkat/top.py)
+  const top = s.own_top === false ? " DadsFam's top bar doesn't work with this engine yet, so you have the engine's own for now." : "";
+  $("updates-text").textContent = `DadsFam Meerkat ${s.layer || layer} on engine ${s.engine || "?"}.` + checked + words + top;
   state("row-updates", { bad: "bad", warn: "warn", note: "good", good: "good" }[st.level], st.short);
 }
 

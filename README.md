@@ -6,15 +6,15 @@ taken out, and adds DadsFam's look, plain words, start page, side rail and a Shi
 **Free and open source.** DadsFam's parts are under the Mozilla Public License 2.0. The engine, uBlock Origin and
 the block lists keep their own licences (see `NOTICE.txt`).
 
-Version 1.1.1, for Fedora, Arch and Windows 10 and 11 (64-bit).
+Version 1.2.0, for Fedora, Arch and Windows 10 and 11 (64-bit).
 
 ## Installing
 
 | Computer | File | How |
 |---|---|---|
-| Fedora | `dadsfam-meerkat-1.1.1-1.x86_64.rpm` | `sudo dnf install ./dadsfam-meerkat-1.1.1-1.x86_64.rpm` |
-| Arch | `dadsfam-meerkat-1.1.1-1-x86_64.pkg.tar.zst` | `sudo pacman -U dadsfam-meerkat-1.1.1-1-x86_64.pkg.tar.zst` |
-| Windows 10 and 11 | `DadsFam-Meerkat-Setup-1.1.1.exe` | open it. It installs for you only, without asking for an administrator |
+| Fedora | `dadsfam-meerkat-1.2.0-1.x86_64.rpm` | `sudo dnf install ./dadsfam-meerkat-1.2.0-1.x86_64.rpm` |
+| Arch | `dadsfam-meerkat-1.2.0-1-x86_64.pkg.tar.zst` | `sudo pacman -U dadsfam-meerkat-1.2.0-1-x86_64.pkg.tar.zst` |
+| Windows 10 and 11 | `DadsFam-Meerkat-Setup-1.2.0.exe` | open it. It installs for you only, without asking for an administrator |
 
 `SHA256SUMS` lists every file's checksum. `SHA256SUMS.sig` is DadsFam Meerkat's signature on that list.
 
@@ -49,9 +49,18 @@ doesn't yet hold them back on a metered connection (a phone's hotspot, for examp
 
 ## What it does
 
-- **DadsFam's look**, in light and dark: the navy window frame and address bar, blue-to-violet buttons, rounded cards.
-  The engine's own pages have it too: settings, history, bookmarks, downloads, passwords, extensions, the side panel,
-  print preview and the error pages.
+- **DadsFam's look**, in light and dark: the navy window frame with a soft violet light, blue-to-violet buttons, rounded
+  cards. The engine's own pages have it too: settings, history, bookmarks, downloads, passwords, extensions, the side
+  panel, print preview and the error pages.
+- **DadsFam's top bar.** Rounded back, forward, reload and home buttons in one group, a round address bar that glows when
+  you type in it, and a list under it in DadsFam's colours. The engine's own menus (right click, bookmark folders) and
+  small windows ("Bookmark added", site details) are navy or light, with DadsFam's accent.
+- **DadsFam's main menu.** Big buttons for a new tab, a new window and a private window; your bookmarks and history as
+  lists; downloads, passwords, extensions, page size, printing, clearing browsing data, settings, the Shield report and
+  closing. The arrow keys work in it. The engine's own menu, with everything else, is one right click on the same button
+  (or Alt+F) away, and is the menu in private windows, where extensions such as DadsFam's menu aren't let in.
+- **The engine's own bar for one start:** close DadsFam Meerkat and start it with `dadsfam-meerkat --classic-top` (on
+  Windows, `"DadsFam Meerkat.exe" --classic-top`), should DadsFam's ever be in the way.
 - **Your things from DadsFam Browser or Microsoft Edge.** If one of them is on the same computer, the start page offers to bring
   your bookmarks, history and saved passwords over; "Safety settings" has the same button. It shows what it found,
   you choose, Meerkat closes for a moment and opens again with your tabs, and then says what came over.
@@ -123,8 +132,10 @@ start.
 2. The same release, file name and checksum are in ungoogled-chromium's own list of builds (ungoogled-chromium-binaries).
 3. It has been out for at least 24 hours, and it isn't on DadsFam's stop list. The stop list is signed with DadsFam
    Meerkat's key.
-4. It passes DadsFam's test, run on your computer: all three of DadsFam Meerkat's extensions load and run, uBlock Origin
-   really blocks, and DadsFam's settings apply.
+4. It passes DadsFam's test, run on your computer: DadsFam Meerkat's extensions load and run, uBlock Origin really
+   blocks, and DadsFam's settings apply. The top bar and the main menu are tried too: an engine on which only they don't
+   work is used at once, with its own bar and menu, so a security update never waits for DadsFam's looks. Safety settings
+   says so when that is the case.
 
 DadsFam Meerkat then switches to the new engine, keeping the previous one to fall back on. An engine that fails the test
 is held back, and the start page says so in plain words. You keep the engine you have, which is still safe to use. If
@@ -177,21 +188,25 @@ still asks it to wait, it waits until the time GitHub gives, and Safety settings
 ## What can't be changed
 
 These are built into the engine's program, and changing them would mean compiling Chromium, which DadsFam Meerkat
-doesn't do. They do get DadsFam's colours and words:
+doesn't do. They do get DadsFam's colours, pictures and words:
 
-- the shape and height of the tabs, the toolbar and the address bar, and the list under the address bar;
-- the main menu, the right-click menus and the menus of drop-down lists on web sites;
-- the window's frame and its buttons;
-- small windows of the engine: "Save password?", site permissions, the bookmark star's window, "Clear browsing data"
-  when it opens as a window, and file pickers (those are the desktop's own);
+- the shape and height of the tabs, and the height of the toolbar;
+- the corners of the main menu and of the Shield's panel: the engine draws every extension's window with square ones;
+- the shape of the right-click menus, the bookmark folders and the drop-down lists on web sites;
+- the buttons of the window;
+- the shape of the engine's small windows: "Save password?", site permissions, the bookmark star's window, "Clear
+  browsing data" when it opens as a window, and file pickers (those are the desktop's own);
 - a few small pictures (the private window's hat and glasses, the symbol beside "DadsFam Meerkat" in the address bar)
   and words written into the program (such as "Chrome Policies" on the technical policy page);
 - the built-in PDF reader's page area and the developer tools.
 
 Other languages than English keep the engine's words, with "Chromium" and "Chrome" replaced by the name.
 
-The look on the engine's pages is put on again for every new engine and tested before that engine is used. If a new
-engine's pages don't work with it, that engine keeps its own pages, and everything else works as before.
+The look on the engine's pages, the top bar and the menu's colours are put on again for every new engine and tested
+before that engine is used. If a new engine's top bar or pages don't work with it, that engine keeps its own, and
+everything else works as before. The top bar is a part of the engine that Google is still working on (a toolbar that is a
+page of its own, off unless it is asked for), so that day may come; DadsFam can also give an engine its own bar back
+through the signed stop list.
 
 ## How it is made
 
@@ -201,7 +216,7 @@ Nothing of Chromium is compiled. `tools/build.py` puts four things together:
    is never put in the packages.
 2. **uBlock Origin**: the file its author publishes, whose signature `tools/crx3.py` checks against uBlock Origin's
    own ID before anything is unpacked.
-3. **DadsFam's layer** (this folder): words and pictures for the engine's language and picture packs, the three
+3. **DadsFam's layer** (this folder): words, pictures and styles for the engine's packs, the colours of its menus, the
    extensions, the settings and the starter.
 4. **The extension keys**, which fix the DadsFam extensions' IDs. They are never in the source.
 
@@ -213,10 +228,12 @@ with the checksums and their signature. `tools/sign_stoplist.py` signs the stop 
 | Folder | What is in it |
 |---|---|
 | `app/dadsfam_meerkat/` | the starter, the engine updater and its checks, the layer test, the "Getting ready" window |
-| `art/` | the meerkat logo, the Shield badges and the word marks, drawn as SVG |
+| `art/` | the meerkat logo, the Shield badges, the word marks and the pictures of the window, drawn as SVG |
 | `layer/brand/` | the word changes and the picture changes for the engine |
 | `layer/extensions/meerkat/` | start page, side rail, Shield panel, report, Safety settings and the Shield's counter |
-| `layer/extensions/theme/` | the DadsFam look |
+| `layer/extensions/menu/` | the main menu |
+| `layer/extensions/theme/` | the DadsFam look of the window |
+| `layer/pages/` | the look of the engine's own pages, and the top bar (`top.css`, `top.js`) |
 | `layer/kinds/` | DadsFam's own list of social networks, for the Shield's kinds |
 | `layer/ublock/` | DadsFam's changes to uBlock Origin (see `DADSFAM-CHANGES.txt` in the built extension) |
 | `layer/policies/` | the locked settings and the starting settings people can change |
@@ -245,6 +262,9 @@ lets the test person write to the work folder as you. Put a build in
 the container as root (`podman exec -u root`): `tools/build.py` makes a `root` folder whose `opt/dadsfam-meerkat` and
 `etc/dadsfam-meerkat` go to `/opt` and `/etc`. Then run the tests below with `podman exec meerkat-run`.
 
+- `tests/top-run.sh OUT` works through the top bar and every line of the main menu in a real window, with a real mouse
+  and keyboard. Give it `/opt/dadsfam-meerkat/dadsfam-meerkat --force-device-scale-factor=2` with `SIZE=2880x1800` for a
+  sharp screen.
 - `tests/shield-run.sh OUT` opens a test page full of known adverts, trackers, social trackers, fingerprinters,
   cryptominers and a scam site, all answered by a test server inside the container. It checks the exact counts, the
   live list, the site switch, a stopped scam page, numbers kept across a restart, uBlock Origin switched off and

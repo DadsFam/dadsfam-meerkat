@@ -6,6 +6,14 @@
   "key": "@THEME_KEY@",
   "icons": { "48": "meerkat-48.png", "128": "meerkat-128.png" },
   "theme": {
+    "images": {
+      "theme_frame": "img/top-frame.png",
+      "theme_frame_inactive": "img/top-frame-inactive.png",
+      "theme_frame_incognito": "img/top-frame-private.png",
+      "theme_frame_incognito_inactive": "img/top-frame-private-inactive.png",
+      "theme_toolbar": "img/top-toolbar.png",
+      "theme_tab_background": "img/top-tab.png"
+    },
     "colors": {
       "frame": [14, 24, 56],
       "frame_inactive": [24, 33, 66],

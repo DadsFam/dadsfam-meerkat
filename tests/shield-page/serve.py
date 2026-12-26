@@ -22,6 +22,7 @@ import ssl
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -64,6 +65,8 @@ class Answer(http.server.BaseHTTPRequestHandler):
             # uBlock fetching fresh filter lists: say "not here", so it keeps the lists it came with
             self.send_error(404)
             return
+        if local and self.path.startswith("/slow/"):
+            time.sleep(int(self.path.rsplit("-", 1)[-1]) / 1000)      # a page that takes its time (tests/top-check.py)
         SEEN.add(host + self.path)
         with open(LOG, "a") as f:
             f.write(f"{host}{self.path}\n")
@@ -73,6 +76,8 @@ class Answer(http.server.BaseHTTPRequestHandler):
             body, kind = BEACON, "text/html; charset=utf-8"
         elif host in ("127.0.0.1", "localhost") and self.path == "/test.js":
             body, kind = open(os.path.join(HERE, "test.js"), "rb").read(), "text/javascript"
+        elif local and self.path.startswith("/download/"):
+            body, kind = b"A file from the test server.", "application/octet-stream"
         elif self.path.split("?")[0].endswith((".gif", ".png", ".jpg")) or self.path.startswith("/p?"):
             body, kind = GIF, "image/gif"
         elif ".js" in self.path or "/ttj" in self.path or "/gtag/" in self.path:
@@ -83,6 +88,8 @@ class Answer(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        if local and self.path.startswith("/download/"):
+            self.send_header("Content-Disposition", "attachment")
         self.end_headers()
         self.wfile.write(body)
 

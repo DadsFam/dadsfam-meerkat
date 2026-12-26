@@ -1,5 +1,26 @@
 # What changed in DadsFam Meerkat
 
+## 1.2.0 (26 December 2026)
+
+**The whole top of the window is DadsFam's now**, in light and dark:
+
+- Back, forward, reload and home are one rounded group, the address bar is round and glows when you type in it, and the
+  list under it has DadsFam's colours. The window frame, the tabs and the bookmarks bar are navy with a violet light.
+- A new main menu: big buttons for a new tab, a new window and a private window, your bookmarks and history as lists,
+  downloads, passwords, extensions, page size, printing, clearing browsing data, settings, the Shield report and closing.
+  It works with the arrow keys. Right click the menu button (or press Alt+F) for the engine's own menu with everything
+  else; private windows always have that one.
+- Right-click menus, bookmark folders, site details, "Bookmark added", permission questions and the other small windows
+  have DadsFam's colours.
+- The Shield's number stands beside its shield.
+
+**Security updates don't wait for the looks.** Every new engine is tried with the new top bar and menu before it is used.
+If only they don't work with it, that engine is used straight away with its own bar and menu, and Safety settings says
+so. `dadsfam-meerkat --classic-top` starts with the engine's own bar once.
+
+**Fixed in the engine's new address bar:** an address typed after Ctrl+L while another page was still coming in could end
+up mixed with that page's address.
+
 ## 1.1.1 (26 December 2026)
 
 - **Bring your things over from Microsoft Edge too**: favourites, history and, on Linux, saved passwords. With more than

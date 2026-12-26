@@ -27,7 +27,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(ROOT, "app"))
 
 from dadsfam_meerkat import brand, crx3, ed25519, engine, layer, layerupdate, net, sigfile, stoplist, ublock, util, winpolicy  # noqa: E402
-from dadsfam_meerkat import bringover, edgedata, graphics, olddata, pages, update  # noqa: E402
+from dadsfam_meerkat import bringover, colours, edgedata, graphics, olddata, pages, pak, top, update  # noqa: E402
 import array  # noqa: E402
 import socket  # noqa: E402
 import sqlite3  # noqa: E402
@@ -791,6 +791,11 @@ def stop_list_names_builds():
     fake.stop.engine = {"159.0.8154.112"}
     assert update.Updater.stopped_engine(fake, "159.0.8154.112-2") and update.Updater.stopped_engine(fake, "159.0.8154.112-1.1")
     assert not update.Updater.stopped_engine(fake_updater(None), "159.0.8154.112-1")
+    # and the engines that keep their own top bar, by build, number, Chromium version or all of them
+    for named, tag, kept in (("159", "159.0.8154.112-1", True), ("159", "160.0.1.2-1", False), ("all", "160.0.1.2-1.1", True),
+                             ("160.0.1.2-1", "160.0.1.2-1.1", True), ("160.0.1.2", "160.0.1.2-3", True), ("60", "160.0.1.2-3", False)):
+        assert update.Updater.stopped_top(fake_updater(types.SimpleNamespace(top={named})), tag) is kept, (named, tag)
+    assert not update.Updater.stopped_top(fake_updater(None), "159.0.8154.112-1")
 
 
 @test
@@ -798,12 +803,12 @@ def stop_list_remembered():
     """What the last stop list named stays stopped when no signed copy of it can be read any more (it is noted in
     state.json): a stopped uBlock Origin isn't put in again, a stopped DadsFam update isn't installed."""
     seen = types.SimpleNamespace(stop=types.SimpleNamespace(serial=4, engine={"159.0.8154.112-1"}, ublock={"1.80.0"},
-                                                            layer={"1.0.1"}), state={})
+                                                            layer={"1.0.1"}, top={"159"}), state={})
     update.Updater.note_stop_list(seen)
     later = types.SimpleNamespace(stop=None, state=json.loads(json.dumps(seen.state)))
     later.stopped = lambda kind: update.Updater.stopped(later, kind)
     assert later.stopped("ublock") == {"1.80.0"} and later.stopped("layer") == {"1.0.1"}
-    assert update.Updater.stopped_engine(later, "159.0.8154.112-1.1")
+    assert update.Updater.stopped_engine(later, "159.0.8154.112-1.1") and update.Updater.stopped_top(later, "159.0.8154.112-1")
     assert update.Updater.stopped(types.SimpleNamespace(stop=None, state={}), "ublock") == set()
 
 
@@ -984,11 +989,11 @@ def older_amd_cards_get_plain_buffers():
             def desktop():
                 s, _ = server.accept()
                 with s, tempfile.TemporaryFile() as table:
-                    s.recv(4096)
+                    s.recv(24, socket.MSG_WAITALL)                     # get_registry and sync, however they arrive
                     kind = b"zwp_linux_dmabuf_v1\0"
                     body = struct.pack("=II", 7, len(kind)) + kind + struct.pack("=I", 5)
                     s.sendall(struct.pack("=II", 2, (8 + len(body)) << 16) + body + struct.pack("=III", 3, 12 << 16, 0))
-                    s.recv(4096)
+                    s.recv(56, socket.MSG_WAITALL)                     # bind and get_default_feedback
                     table.write(b"".join(struct.pack("=4sIQ", b"XR24", 0, m) for m in rows))
                     table.flush()
                     fds = array.array("i", [table.fileno()])
@@ -1160,6 +1165,91 @@ def page_styles_can_only_be_styles():
 
 
 @test
+def menus_get_the_navy():
+    """The scales of the engine's program are found wherever they are and however far apart, changed and put back
+    exactly; anything unexpected is left alone."""
+    for step in (110, 166):
+        def table(names):
+            return b"".join(colours._bytes(c).ljust(step, b"\x90") for c in names)
+        stock = b"\0" * 5000 + table(colours.BLUES) + b"\x90" * 700 + table(colours.GREYS) + b"\xcc" * 3000
+        ours = bytearray(stock)
+        for at, new in colours.changes(stock):
+            ours[at:at + len(new)] = new
+        assert len(ours) == len(stock) and bytes(ours) != stock and colours.changes(bytes(ours)) == []
+        back = bytearray(ours)
+        for at, new in colours.changes(bytes(ours), False):
+            back[at:at + len(new)] = new
+        assert bytes(back) == stock and colours.changes(stock, False) == []
+        assert colours.changes(stock + stock) is None                      # there twice: which one is it?
+        assert colours.changes(stock.replace(colours._bytes("343535"), colours._bytes("343536"))) is None
+    assert len(colours.GREYS) == len(colours.NAVY) and len(colours.BLUES) == len(colours.VIOLETS)
+
+
+@test
+def top_bar_is_whole_or_not_there():
+    """DadsFam's top bar goes on an engine only when all it needs is in its toolbar page; the starters switch that page
+    on when the engine has DadsFam's menu, which is only at the level that has the bar."""
+    folder, menu_id = os.path.join(ROOT, "layer", "pages"), "a" * 32
+    shield_id = "b" * 32
+    parts, script = top.read(folder, menu_id, shield_id)
+    assert set(top.NEEDED) <= set(parts) and menu_id in script and shield_id in script and "_ID@" not in script
+    page = b"<!doctype html><style>x{}</style><script src='webui_toolbar.js'></script>" + b" " * 400
+    names = [*top.NEEDED, "x-icon"]
+    code = ("".join(f"const s{i}=css`:host{{color:red}}`;class E{i} extends L{{static get is(){{return\"{n}\"}}static get styles(){{return s{i}}}}}"
+                    f"customElements.define(E{i}.is,E{i});" for i, n in enumerate(names)) + "/*" + "x" * 400 + "*/").encode()
+
+    def packed(*texts):
+        p = pak.Pak.__new__(pak.Pak)
+        p.items = {100 + i: t for i, t in enumerate(texts)}
+        return p
+    for texts in ((page,), (code,), (page, page, code), (page, code.replace(b"location-bar", b"locatioN-bar")), (b"<p>" * 300,)):
+        p = packed(*texts)
+        before = dict(p.items)
+        try:
+            top.dress(p, folder, menu_id, shield_id, lambda s: None)
+            raise AssertionError(f"a bar on an engine without it: {[t[:40] for t in texts]}")
+        except top.NotThere:
+            assert p.items == before                                      # nothing half done
+    for starter in ("linux/dadsfam-meerkat", "windows/launcher.c", "tools/test-tree/dadsfam-meerkat"):
+        text = util.read_text(os.path.join(ROOT, starter))
+        assert top.FEATURES in text and "--classic-top" in text and "menu" in text, starter
+    assert layer.LEVELS[:2] == ("full", "bar")
+
+
+@test
+def shield_number_is_read_from_its_words():
+    """On DadsFam's top bar the Shield's number is made from its button's words: the two must fit."""
+    background = util.read_text(os.path.join(ROOT, "layer", "extensions", "meerkat", "background.js"))
+    bar = util.read_text(os.path.join(ROOT, "layer", "pages", "top.js"))
+    said = background[background.index("const title ="):background.index("const done =", background.index("const title ="))]
+    titles = [re.sub(r"\$\{n == 1 \? \"thing\" : \"things\"\}", "things", a or b).replace("${n}", "17")
+              for a, b in re.findall(r'"(Shield: [^"]*)"|`(Shield: (?:[^`$]|\$\{[^}]*\})*)`', said)]
+    assert len(titles) == 6, titles
+    says = [re.compile(w.replace("\\/", "/")) for w in re.findall(r"^    \[/(\^Shield: .*?)/, ", bar, re.M)]
+    assert len(says) == 5
+    quiet = [t for t in titles if not any(w.search(t) for w in says)]
+    assert len(quiet) == 1 and "nothing to stop" in quiet[0], quiet
+    assert all(any(w.search(t) for t in titles) for w in says)
+    with open(os.path.join(ROOT, "packaging", "keys", "menu.pub.der"), "rb") as f:
+        assert f'export const MENU = "{crx3.id_of(f.read())}"' in util.read_text(os.path.join(ROOT, "layer", "extensions", "meerkat", "common.js"))
+
+
+@test
+def menu_has_its_pictures():
+    """Every picture that the main menu names comes with it (tools/build.py copies the ones it shares)."""
+    folder = os.path.join(ROOT, "layer", "extensions", "menu")
+    text = util.read_text(os.path.join(folder, "menu.js"))
+    named = set(re.findall(r'\b(?:icon|row|list|round|tile)\("([a-z-]+)"', text)) | {"full"}
+    source = util.read_text(os.path.join(ROOT, "tools", "build.py"))
+    shared = set(re.findall(r'"([a-z-]+)"', source[source.index("MENU_ICONS = ("):source.index(")", source.index("MENU_ICONS = ("))]))
+    own = {n[:-4] for n in os.listdir(os.path.join(folder, "icons"))}
+    assert len(named) > 15 and named == shared | own, (named - shared - own, (shared | own) - named)
+    assert all(os.path.isfile(os.path.join(ROOT, "layer", "extensions", "meerkat", "icons", n + ".svg")) for n in shared)
+    man = json.loads(util.read_text(os.path.join(folder, "manifest.json")).replace("@MENU_KEY@", "x"))
+    assert "host_permissions" not in man and "content_scripts" not in man          # it has no rights on websites
+
+
+@test
 def layer_on_an_engine():
     needs("layer", "engine")
     lay = layer.Layer(ARGS["layer"])
@@ -1171,8 +1261,11 @@ def layer_on_an_engine():
         took = time.monotonic() - t
         assert brand.paths_are_ours(e, "linux")
         assert info["level"] == "full" and info["layer"] == lay.version
+        assert len(layer.extension_dirs(e)) == 4
         for d in layer.extension_dirs(e):
             assert os.path.isfile(os.path.join(d, "manifest.json"))
+        with open(os.path.join(e, "chrome"), "rb") as f:
+            assert colours.changes(f.read()) == []
         man = json.loads(util.read_text(os.path.join(e, "extensions", "meerkat", "manifest.json")))
         assert man["version"] == lay.version
         # the engine's own files are kept, and a second folder made from this one starts from them
@@ -1189,6 +1282,28 @@ def layer_on_an_engine():
         assert os.stat(os.path.join(clone, "locales", "en-US.pak")).st_ino != os.stat(os.path.join(e, "locales", "en-US.pak")).st_ino
         assert not os.path.exists(os.path.join(clone, "extensions"))
         assert os.stat(os.path.join(clone, "chrome")).st_ino == os.stat(os.path.join(e, "chrome")).st_ino
+        # the level for an engine without DadsFam's top bar: its own bar and menu, everything else as at "full"
+        info = layer.apply(clone, "linux", lay, "bar", lay.bundled_ublock(), {"engine": "test"}, lambda s: None)
+        assert info["level"] == "bar" and "menu" not in info["extensions"] and len(layer.extension_dirs(clone)) == 3
+        look = os.path.join(clone, "extensions", "look")
+        assert "images" not in json.loads(util.read_text(os.path.join(look, "manifest.json")))["theme"] and not os.listdir(os.path.join(look, "img"))
+        with open(os.path.join(clone, "resources.pak"), "rb") as f, open(os.path.join(e, "resources.pak"), "rb") as g:
+            assert f.read() != g.read()
+        # an engine that has lost a part of its toolbar page says so, and keeps its own files
+        broken = layer.clone(e, os.path.join(tmp, "e3"))
+        path = os.path.join(broken, "resources.pak")
+        p = pak.Pak.read(path)
+        for n, blob in list(p.items.items()):
+            opened = pages.open_text(blob) if len(blob) > 400 else None
+            if opened and "toolbar-app" in opened[0]:
+                p.items[n] = opened[0].replace('"app-menu-button"', '"app-menu-knob"').encode()
+        os.unlink(path)
+        p.write(path)
+        try:
+            layer.apply(broken, "linux", lay, "full", lay.bundled_ublock(), {"engine": "test"}, lambda s: None)
+            raise AssertionError("DadsFam's bar on an engine without the menu button")
+        except layer.TopFailed as why:
+            assert "app-menu-button" in str(why)
         print(f"    (layer put on in {took:.1f} s)")
 
 

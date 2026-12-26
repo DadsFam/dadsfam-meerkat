@@ -499,7 +499,7 @@ def t_first_run(tag):
            f"{cur} in {took:.0f} s (download from the local stand-in, unpack, layer, start test); exit {r.returncode}; "
            f"status.json: engine {st.get('engine')}, layer {st.get('layer')}, uBlock {st.get('ublock')}, behind_days "
            f"{st.get('behind_days')}, warn {st.get('warn')}, update {st.get('update')}")
-    want = {"layer", "engine", "engine_date", "newest", "behind_days", "warn", "checked", "ublock", "update"}
+    want = {"layer", "engine", "engine_date", "newest", "behind_days", "warn", "checked", "ublock", "update", "own_top"}
     record(f"{DISTRO}: status.json has every field", want <= set(st), f"missing: {sorted(want - set(st)) or 'none'}")
     if cur:
         info = jread(f"{DATA}/engine/meerkat-engine.json", {})
@@ -689,6 +689,72 @@ def t_held(tag, flags, label, words):
            f"behind_days {s.get('behind_days')}, warn {s.get('warn')}, newest {s.get('newest')}; failed "
            f"{state().get('failed', {}).get(tag)}")
     set_state(failed=None)
+
+
+def top_now():
+    """(the layer's level, is DadsFam's main menu there, what the browser's own pages are told)"""
+    return (jread(f"{DATA}/engine/meerkat-engine.json", {}).get("level"), os.path.isdir(f"{DATA}/engine/extensions/menu"),
+            status().get("own_top"))
+
+
+def bar_in_use():
+    """Is the engine's toolbar page, which DadsFam's top bar is, in the browser that people start?"""
+    b = Browser()
+    b.start()
+    time.sleep(8)
+    answer = b.ask("/background.js", "1")
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{b.port}/json/version", timeout=5) as r:
+            where = json.load(r)["webSocketDebuggerUrl"]
+        there = sh(["python3", "-I", "-c", "import json, sys; sys.path.insert(0, '/src/tests'); import cdp; s, rest = cdp.connect(sys.argv[1]); "
+                    "cdp.send(s, json.dumps({'id': 1, 'method': 'Target.getTargets', 'params': {'filter': [{}]}})); "
+                    "print('webui-toolbar' in cdp.Reader(s, rest).message())", where]).stdout.strip() == "True"
+    finally:
+        b.stop()
+    return there if answer == 1 else f"Meerkat's own extension doesn't answer: {answer}"
+
+
+def forget_stop_list():
+    """The numbers of the test's own stop lists are higher than the real one's, which would be refused after them."""
+    set_state(stop_serial=None, stopped=None)
+    for n in ("stoplist.json", "stoplist.json.sig"):
+        if os.path.exists(f"{DATA}/{n}"):
+            os.unlink(f"{DATA}/{n}")
+
+
+def t_top_stopped():
+    """DadsFam's stop list can give an engine its own top bar back, without holding the engine itself back."""
+    before = top_now(), bar_in_use()
+    sh("openssl genpkey -algorithm ed25519 -out /srv/test-key.pem")
+    shutil.copyfile(f"{LIB}/release-key.pem", "/srv/real-release-key.pem")
+    sh(f"openssl pkey -in /srv/test-key.pem -pubout -out {LIB}/release-key.pem")
+    data = json.dumps({"product": "dadsfam-meerkat", "serial": 4, "issued": iso(NOW), "engine": [], "ublock": [], "layer": [],
+                       "top": ["159"], "note": "test"}).encode()
+    engine_scene(list(REAL), "DadsFam's stop list says that engines 159 keep their own top bar", stop=(data, sign_test(data, "/srv/test-key.pem")))
+    was = current()
+    meerkat("check", "--force", timeout=900)
+    after = top_now(), bar_in_use()
+    record(f"{DISTRO}: the stop list gives an engine its own top bar back", before == (("full", True, True), True) and
+           after == (("bar", False, False), False) and current().startswith(E112),
+           f"before {before}, after {after}; engine {was} -> {current()}; people see: {status().get('update')}")
+    shutil.copyfile("/srv/real-release-key.pem", f"{LIB}/release-key.pem")
+    forget_stop_list()
+
+
+def t_drops_the_bar(tag):
+    """A newer engine without the toolbar page that DadsFam's top bar is: it is used at once, with its own bar."""
+    forget_stop_list()
+    make_wrapped_engine(tag, "--disable-features=WebUIToolbar", "an engine without the toolbar page")
+    engine_scene(list(REAL), f"{tag} has no toolbar page for DadsFam's top bar", extra=[(release(tag, 30), good_ini(tag, 30))])
+    before, t = current(), time.monotonic()
+    meerkat("check", "--force", timeout=1500)
+    took = time.monotonic() - t
+    tests = [line.split("] ", 1)[-1] for line in open(f"{DATA}/update.log").read().splitlines() if "start test" in line][-2:]
+    record(f"{DISTRO}: an engine that drops the toolbar page is used at once, with its own top bar", current().startswith(tag) and
+           top_now() == ("bar", False, False) and "top bar" in tests[0] and (status().get("update") or {}).get("state") in ("idle", "ready"),
+           f"{before} -> {current()} in {took:.0f} s, {top_now()}; start tests: {tests}; people see: {status().get('update')}")
+    record(f"{DISTRO}: and the browser opens on it, with everything else working", bar_in_use() is False)
+    t_browser("an engine without the toolbar page")
 
 
 def t_behind():
@@ -1033,7 +1099,9 @@ def main():
             t_first_start_github()
             if os.path.isdir("/next"):
                 t_layer_update()
+            t_top_stopped()
             t_stop_list()
+            t_drops_the_bar("159.0.8154.112-4")
     else:
         engine_scene(list(REAL), "both engines are out")
         if t_first_run(E112):

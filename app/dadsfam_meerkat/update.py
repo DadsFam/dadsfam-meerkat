@@ -252,6 +252,7 @@ class Updater:
         return {"layer": self.layer.version, "engine": info.get("engine"), "engine_date": info.get("engine_date"),
                 "newest": newest, "behind_days": days, "warn": days > WARN_DAYS, "strong": days > STRONG_DAYS,
                 "checked": util.iso(checked) if checked else None, "ublock": info.get("ublock"),
+                "own_top": info.get("level") == "full" if cur else None,
                 "update": {"state": st, "message": msg}}
 
     def write_status(self):
@@ -333,6 +334,9 @@ class Updater:
     def _layer_and_test_with(self, folder, tag, facts, levels, crx):
         """(ok, level or why, what failed: None, "ublock", "layer" or "engine")."""
         why = "the start test didn't run"
+        if self.stopped_top(tag):
+            util.log(f"DadsFam's stop list: engine {tag} keeps its own top bar")
+            levels = [n for n in levels if n != "full"]
         for level in levels:
             self.tell("layering", "Putting DadsFam's safety layer on it")
             try:
@@ -340,6 +344,10 @@ class Updater:
             except lay.WordsFailed as e:
                 util.log(f"the words couldn't be put in ({e}); trying with the engine's own")
                 why = f"the words couldn't be put in: {e}"
+                continue
+            except lay.TopFailed as e:
+                util.log(f"DadsFam's top bar couldn't be put in ({e}); trying with the engine's own")
+                why = f"DadsFam's top bar couldn't be put in: {e}"
                 continue
             except lay.PagesFailed as e:
                 util.log(f"DadsFam's look couldn't be put on the engine's pages ({e}); trying with the engine's own")
@@ -353,6 +361,11 @@ class Updater:
             self.tell("testing", "Making sure it starts")
             try:
                 ok, msg = selftest.run(folder, self.platform, tag)
+                if not ok and level == "full" and not msg.startswith(selftest.ADMIN):
+                    # a computer that is very busy, or short of memory, can fail a test once: the top bar isn't taken
+                    # away until the next engine for that
+                    util.log(f"start test, level {level}: failed ({msg}); once more")
+                    ok, msg = selftest.run(folder, self.platform, tag)
             except selftest.Blocked as e:
                 util.log(f"start test: Windows wouldn't start the engine ({e})")
                 lay.restore_originals(folder)
@@ -363,6 +376,8 @@ class Updater:
                 return True, level, None
             why = msg
             lay.restore_originals(folder)
+            if level == "full" and not msg.startswith(selftest.ADMIN):
+                continue                         # whatever it is, it may be the top bar: the next one is without it
             if msg.startswith(selftest.PAGES):
                 continue                         # only its pages don't work with our look: it gets its own pages back
             if msg.startswith(selftest.LAYER):
@@ -559,7 +574,7 @@ class Updater:
             facts = {k: info.get(k) for k in ("engine", "engine_date", "file", "sha256")}
             ok, level = self.layer_and_test(tmp, tag, facts)
             made = lay.info(tmp) if ok else {}
-            if ok and source is None and all(made.get(k) == info.get(k) for k in ("layer", "ublock")):
+            if ok and source is None and all(made.get(k) == info.get(k) for k in ("layer", "ublock", "level")):
                 # a new uBlock Origin that didn't work, so the one in use was put in again: nothing gained
                 util.log(f"{why}: nothing new came of it; the browser goes on with {os.path.basename(cur)}")
                 return cur
@@ -711,10 +726,11 @@ class Updater:
         or damaged), what DadsFam stopped stays stopped."""
         if self.stop is not None:
             self.state["stopped"] = {"serial": self.stop.serial, "engine": sorted(self.stop.engine),
-                                     "ublock": sorted(self.stop.ublock), "layer": sorted(self.stop.layer)}
+                                     "ublock": sorted(self.stop.ublock), "layer": sorted(self.stop.layer),
+                                     "top": sorted(self.stop.top)}
 
     def stopped(self, kind):
-        """The versions of kind ("engine", "ublock" or "layer") that DadsFam's stop list names: the list in hand, or
+        """The versions of kind ("engine", "ublock", "layer" or "top") that DadsFam's stop list names: the list in hand, or
         else what the last one seen named."""
         if self.stop is not None:
             return getattr(self.stop, kind)
@@ -725,8 +741,14 @@ class Updater:
         also stops the Windows build of it (159.0.8154.112-1.1), and a bare version (159.0.8154.112) every build of it."""
         if not tag:
             return False
-        build = tag.rsplit(".", 1)[0] if tag.count("-") == 1 and tag.split("-")[1].count(".") == 1 else tag
-        return bool({tag, build, util.engine_number(tag)} & self.stopped("engine"))
+        return bool({tag, builds_of(tag), util.engine_number(tag)} & self.stopped("engine"))
+
+    def stopped_top(self, tag):
+        """Does DadsFam's stop list say that this engine keeps its own top bar? For one on which DadsFam's turns out not
+        to work after all, without holding the engine itself back: entries as for engines, or a whole Chromium version
+        (160), or "all"."""
+        number = util.engine_number(tag) if tag else ""
+        return bool({"all", number.split(".")[0], number, tag, builds_of(tag)} & self.stopped("top")) if tag else False
 
     def fetch_stop_list(self):
         copies = self.stop_copies()
@@ -961,7 +983,7 @@ class Updater:
     def layer_again(self, network):
         """Before anything else in a look: DadsFam's stop list (from GitHub when network is True, otherwise the signed
         copy on this computer), then the layer put on again when this version's layer isn't on the engine in use yet
-        (after a DadsFam update) or when the uBlock Origin in use is on the stop list. A failure here never stops the
+        (after a DadsFam update) or when the uBlock Origin or the top bar in use is on the stop list. A failure here never stops the
         rest of the look: the browser goes on with what it has."""
         why = self.fetch_stop_list() if network else None
         if self.stop is None:
@@ -974,6 +996,8 @@ class Updater:
             reason = f"DadsFam Meerkat {self.layer.version}"
         elif self.ublock_in_use_stopped():
             reason = f"uBlock Origin {lay.info(cur).get('ublock')} is on DadsFam's stop list"
+        elif lay.info(cur).get("level") == "full" and self.stopped_top(lay.info(cur).get("engine")):
+            reason = "DadsFam's stop list says to use the engine's own top bar"
         if reason:
             self.code_is_current()
             try:
@@ -1276,6 +1300,11 @@ class Updater:
             return "failed"
         finally:
             self.lock.drop()
+
+
+def builds_of(tag):
+    """The build that an engine's tag belongs to: a Windows tag (159.0.8154.112-1.1) without its last number."""
+    return tag.rsplit(".", 1)[0] if tag.count("-") == 1 and tag.split("-")[1].count(".") == 1 else tag
 
 
 def remove_tree(path):

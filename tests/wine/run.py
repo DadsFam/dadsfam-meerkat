@@ -37,7 +37,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, "/src/app")
 from dadsfam_meerkat import winpolicy  # noqa: E402
-sys.path[:0] = ["/src/tests/updater", "/src/tests/bringover"]
+sys.path[:0] = ["/src/tests", "/src/tests/updater", "/src/tests/bringover"]
 import keep  # noqa: E402
 
 SITE, OUT = "/srv/standin", "/out"
@@ -367,6 +367,13 @@ def t_browser():
            pages and not any("ungoogled-first-run" in u for u in pages)
            and any(u.startswith(("chrome://newtab", f"chrome-extension://{meerkat}/start.html")) for u in pages),
            f"pages: {pages}")
+    current = (open(f"{DATA}/current.txt").read().strip() if os.path.exists(f"{DATA}/current.txt") else "")
+    level = jread(f"{DATA}/engines/{current}/meerkat-engine.json", {}).get("level")
+    has_menu = os.path.isdir(f"{DATA}/engines/{current}/extensions/menu")
+    top = top_bar()
+    record("DadsFam's top bar and main menu, on an engine that takes them (else the engine's own)",
+           (top.get("look") == "1" and top.get("menu", 0) >= 10) if level == "full" else (not has_menu and not top.get("bar")),
+           f"level {level}; {top}")
     private = safety_private_row()
     kinds = sorted({t.get("type") + ":" + t.get("url", "").split("/")[-1] for t in targets if t.get("url", "").startswith("chrome-extension://")})
     prefs = os.path.exists(f"{DATA}/User Data/Default/Preferences")
@@ -436,6 +443,57 @@ def t_browser():
            says, f"allowed in private windows: {found}; Safety settings shows {private.get('chip')!r}: "
            f"{private.get('text')!r}; Open Extensions button {'shown' if private.get('button') else 'not shown'}"
            f"{'; ' + private['error'] if private.get('error') else ''}")
+
+
+def top_bar():
+    """What the running browser has for a top bar: {"bar": its page is there, "look": "1" when it is DadsFam's, "menu":
+    the lines of DadsFam's menu after a click on the menu button}."""
+    import cdp
+    said = {"bar": False}
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:9333/json/version", timeout=10) as r:
+            sock, rest = cdp.connect(json.load(r)["webSocketDebuggerUrl"])
+        reader, n = cdp.Reader(sock, rest), 0
+
+        def call(method, params=None, session=None):
+            nonlocal n
+            n += 1
+            cdp.send(sock, json.dumps({"id": n, "method": method, "params": params or {}, **({"sessionId": session} if session else {})}))
+            while True:
+                m = json.loads(reader.message())
+                if m.get("id") == n:
+                    if "error" in m:
+                        raise OSError(m["error"].get("message"))
+                    return m["result"]
+
+        def open_(part):
+            found = [t for t in call("Target.getTargets", {"filter": [{}]})["targetInfos"] if part in t["url"] and t["type"] != "tab"]
+            return call("Target.attachToTarget", {"targetId": found[0]["targetId"], "flatten": True})["sessionId"] if found else None
+
+        def ask(session, expression):
+            return call("Runtime.evaluate", {"expression": expression, "returnByValue": True}, session)["result"].get("value")
+        bar = open_("chrome://webui-toolbar.top-chrome")
+        said["bar"] = bool(bar)
+        if not bar:
+            return said
+        root = "document.querySelector('toolbar-app').shadowRoot"
+        said["look"] = ask(bar, f"getComputedStyle({root}.host).getPropertyValue('--dadsfam-top').trim()")
+        x, y = ask(bar, f"(() => {{ const b = {root}.querySelector('app-menu-button').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }})()")
+        for kind in ("mousePressed", "mouseReleased"):
+            call("Input.dispatchMouseEvent", {"type": kind, "x": x, "y": y, "button": "left", "clickCount": 1}, bar)
+        for _ in range(20):
+            time.sleep(1)
+            menu = open_("/menu.html")
+            said["menu"] = ask(menu, "document.querySelectorAll('main button').length") if menu else 0
+            if said["menu"]:
+                break
+        time.sleep(2)
+        shot("menu-under-wine")
+        if menu:
+            ask(menu, "window.close()")
+    except (OSError, ValueError, EOFError, TypeError, KeyError) as e:
+        said["error"] = f"{type(e).__name__}: {e}"
+    return said
 
 
 def safety_private_row():

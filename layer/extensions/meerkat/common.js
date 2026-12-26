@@ -5,6 +5,8 @@
 
 /** uBlock Origin, which does the blocking. Meerkat ships it with this fixed ID. */
 export const UBO = "fkgkibajhfbepljeaefdnfnegdcjomkh";
+/** DadsFam's main menu, which is there only with DadsFam's own top bar. */
+export const MENU = "nflbfjclkdjjpeodlibngghijfafjjmc";
 
 /** The kinds the Shield counts, in the order they are shown everywhere: the six of DadsFam Browser. */
 export const KINDS = [

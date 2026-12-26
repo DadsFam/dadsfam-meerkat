@@ -11,7 +11,7 @@ import tempfile
 import time
 import urllib.parse
 
-from . import brand, engine as engine_mod, util
+from . import brand, engine as engine_mod, top, util
 
 # Only DadsFam's tests under Wine put something here (Wine has no Windows sandbox). The product never does.
 EXTRA = []
@@ -75,11 +75,14 @@ LAYER = "the layer: "        # starts the reason when the engine runs but DadsFa
 PAGES = "the engine's pages: "  # starts the reason when all works but the engine's pages with DadsFam's look on them
 
 
+TOP = "DadsFam's top bar: "     # the same for DadsFam's top bar
+
+
 def layer_works(folder, platform, layer_dir, timeout, log=None, prefix=None):
     """The layer check (layercheck.py, from the look track): the three extensions load and run, uBlock Origin really
     blocks (so the engine still takes Manifest V2 extensions and --load-extension) with DadsFam's lists and trusted
     sites, DadsFam's policies are read and the essential ones apply, the policy test page stays shut, and the engine's
-    own main pages open with DadsFam's look on them."""
+    own main pages open with DadsFam's look on them, and DadsFam's top bar and menu work."""
     try:
         from . import layercheck
     except ImportError:
@@ -97,11 +100,12 @@ def layer_works(folder, platform, layer_dir, timeout, log=None, prefix=None):
     prefs = os.path.join(layer_dir, "first-preferences.json")
     notes = []
     ok, words = layercheck.check(os.path.join(folder, engine_mod.program(platform)),
-                                 extensions={n: os.path.join(ext, n) for n in ("meerkat", "look", "ublock")},
-                                 ids={n: known[n] for n in ("meerkat", "look") if n in known}, policies=policies,
+                                 extensions={n: os.path.join(ext, n) for n in ("meerkat", "look", "ublock", "menu")},
+                                 ids={n: known[n] for n in ("meerkat", "look", "menu") if n in known}, policies=policies,
                                  first_prefs=prefs if os.path.exists(prefs) else None, extra=list(EXTRA),
                                  timeout=timeout, probe=notes.append, prefix=prefix,
-                                 pages=facts.get("level") == "full")
+                                 pages=facts.get("level") in ("full", "bar"),
+                                 top=top.FEATURES if facts.get("level") == "full" else None)
     for n in notes[:3]:
         util.log(f"layer check: {str(n)[:900]}")
     return ok, words
@@ -232,5 +236,5 @@ def _page_and_layer(folder, platform, exe, layer_dir, timeout, started, prefix):
     # the layer check talks to the engine over pipes, in the same namespaces (layercheck.py)
     ok, words = layer_works(folder, platform, layer_dir, max(90, timeout), prefix=prefix)
     if not ok:
-        return False, words if words.startswith(PAGES) else LAYER + words
+        return False, words if words.startswith((PAGES, TOP)) else LAYER + words
     return True, f"{time.monotonic() - started:.1f} s"

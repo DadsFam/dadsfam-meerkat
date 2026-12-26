@@ -45,10 +45,18 @@ fi
 export CHROME_DESKTOP=dadsfam-meerkat.desktop
 export CHROME_WRAPPER="$here/dadsfam-meerkat"
 
+# DadsFam's top bar and main menu, when they are on this engine (app/dadsfam_meerkat/top.py)
+load="$ext/meerkat,$ext/look,$ext/ublock"
+case " $* " in *" --classic-top "*) classic=1 ;; *) classic="" ;; esac
+if [ -d "$ext/menu" ] && [ -z "$classic" ]; then
+    load="$load,$ext/menu"
+    set -- --enable-features=InitialWebUI,WebUIToolbar "$@"
+fi
+
 exec "$here/chrome" \
     --user-data-dir="$data" \
     --class=dadsfam-meerkat \
     --no-first-run \
     --no-default-browser-check \
-    --load-extension="$ext/meerkat,$ext/look,$ext/ublock" \
+    --load-extension="$load" \
     "$@"

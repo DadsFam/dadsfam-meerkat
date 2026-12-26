@@ -15,7 +15,9 @@ DadsFam policies, and it is asked over its debugging connection whether:
   4. DadsFam's policies are applied (each one is on the engine's policy page, without an error);
   5. the policy test page (chrome://policy/test, which would let anyone replace the policies) stays closed;
   6. the engine's own main pages (settings, history, bookmarks, downloads, extensions, passwords) open, show their
-     contents, run without a script error and have DadsFam's look (only where that look was put on them).
+     contents, run without a script error and have DadsFam's look (only where that look was put on them);
+  7. DadsFam's top bar works (only where it was put in): its page is drawn with all its parts, an address typed into it
+     opens, back goes back, and the menu button opens DadsFam's menu with everything in it.
 
 The debugging connection is a pair of pipes between this test and the engine (--remote-debugging-pipe): nothing
 listens on a network port, so no other program or person on the computer can reach the engine while it is tested, and
@@ -44,7 +46,7 @@ ADVERTS = ("https://ib.adnxs.com/ttj?id=1",
            "https://securepubads.g.doubleclick.net/tag/js/gpt.js",
            "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js")
 NAMES = {"meerkat": "DadsFam Meerkat's own extension (start page, rail and Shield)", "look": "DadsFam Meerkat's look",
-         "ublock": "uBlock Origin"}
+         "ublock": "uBlock Origin", "menu": "DadsFam Meerkat's main menu"}
 
 
 class Failed(Exception):
@@ -224,7 +226,7 @@ def check_extensions(cdp, ids, seconds):
     except Failed:
         found = None
     states = extension_states(cdp, ids)
-    for key in ("meerkat", "look", "ublock"):
+    for key in ("meerkat", "look", "ublock", *(["menu"] if "menu" in ids else [])):
         ext_id = UBO_ID if key == "ublock" else ids[key]
         state, reasons = states.get(ext_id, (None, []))
         if state is None:
@@ -446,6 +448,75 @@ def check_pages(cdp, seconds):
     return len(pages)
 
 
+class TopFailed(Failed):
+    """All works but DadsFam's top bar."""
+
+
+TOP = "DadsFam's top bar: "             # as in selftest.py
+_BAR = "document.querySelector('toolbar-app').shadowRoot"
+_ADDRESS = (_BAR + ".querySelector('location-bar').shadowRoot.querySelector('readonly-omnibox').shadowRoot"
+            ".querySelector('cr-searchbox-input').shadowRoot.querySelector('input')")
+
+
+def check_top(cdp, menu_id, shield_id, seconds):
+    """7. the top bar: drawn with DadsFam's look and all its parts, has the Shield's button with its words (its number is
+    made from them), shows the address of the tab, takes typing, goes back, and opens DadsFam's menu. (Whether Enter opens what was typed can't be asked of an engine without a window: the list
+    under the address bar, which does it, isn't shown there. DadsFam tries that with every release.)"""
+    end = time.monotonic() + seconds
+
+    def until(what, test, atmost=12):
+        try:
+            return _wait_for(f"{TOP}{what}", test, max(1.0, min(atmost, end - time.monotonic())), every=0.2)
+        except Failed as e:
+            raise TopFailed(str(e)) from None
+
+    def target(part):
+        found = cdp.call("Target.getTargets", {"filter": [{}]})["targetInfos"]
+        return next((t for t in found if part in t["url"] and t["type"] != "tab"), None)
+
+    def click(session, element):
+        x, y = cdp.evaluate(session, f"(() => {{ const b = ({element}).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }})()")
+        for kind in ("mousePressed", "mouseReleased"):
+            cdp.call("Input.dispatchMouseEvent", {"type": kind, "x": x, "y": y, "button": "left", "clickCount": 1}, session)
+
+    bar = cdp.attach(until("this engine has no toolbar page", lambda: target("chrome://webui-toolbar.top-chrome"))["targetId"])
+    until("it isn't drawn", lambda: cdp.evaluate(bar, f"""(() => {{
+        const bar = {_BAR}, wide = n => bar.querySelector(n)?.getBoundingClientRect().width || 0;
+        return getComputedStyle(bar.host).getPropertyValue('--dadsfam-top').trim() === '1' && wide('#back') > 20
+            && wide('#reload') > 20 && wide('location-bar') > 100 && wide('app-menu-button') > 20;
+    }})()"""))
+    until("the Shield's button isn't there with its words", lambda: cdp.evaluate(bar, f"""[...{_BAR}
+        .querySelector('webui-toolbar-extensions').shadowRoot.querySelectorAll('webui-toolbar-extension')].some(e =>
+            (e.state.id.extensionId ?? e.state.id) === {json.dumps(shield_id)}
+            && (e.state.tooltip || e.state.accessibleName || '').startsWith('Shield'))"""))
+    tab, page = cdp.open("chrome://version/")
+    _ready_page(cdp, page)
+    address = lambda: str(cdp.evaluate(bar, _ADDRESS + ".value"))  # noqa: E731
+    until("it doesn't show the address", lambda: "version" in address())
+    cdp.call("Page.navigate", {"url": "chrome://policy/"}, page)
+    until("it doesn't show the next address", lambda: "policy" in address())
+    until("there is no way back", lambda: cdp.evaluate(bar, f"!{_BAR}.querySelector('#back').shadowRoot.querySelector('[disabled]')"))
+    click(bar, _BAR + ".querySelector('#back')")
+    until("back doesn't go back", lambda: "version" in address() and any(
+        t["targetId"] == tab and "version" in t["url"] for t in cdp.call("Target.getTargets")["targetInfos"]))
+    click(bar, _ADDRESS)
+    cdp.call("Input.insertText", {"text": "dadsfam"}, bar)
+    until("it doesn't take typing", lambda: "dadsfam" in address())
+    menu = f"chrome-extension://{menu_id}/menu.html"
+    for tries in range(3):                 # the first click can be the one that ends the typing
+        click(bar, _BAR + ".querySelector('app-menu-button')")
+        try:
+            shown = _wait_for("", lambda: target(menu), 3)
+            break
+        except Failed:
+            shown = None
+    if not shown:
+        raise TopFailed(f"{TOP}its menu button doesn't open DadsFam's menu")
+    inside = cdp.attach(shown["targetId"])
+    until("DadsFam's menu is empty", lambda: cdp.evaluate(inside, "document.querySelectorAll('main button').length >= 10"))
+    return True
+
+
 # ---------------------------------------------------------------------------------------------- the whole test
 
 def _start(cmd, log, env, prefix=()):
@@ -627,7 +698,7 @@ def read_policies(*files):
 
 
 def check(exe, extensions, ids, policies, first_prefs=None, extra=(), timeout=90, probe=None, essential=ESSENTIAL,
-          prefix=None, pages=False):
+          prefix=None, pages=False, top=None):
     """(True, "n.n s") when DadsFam's layer works on the engine at exe, else (False, the reason in plain words).
     extensions: {"meerkat": folder, "look": folder, "ublock": folder}; ids: {"meerkat": id, "look": id};
     policies: {name: value} as DadsFam sets them (see read_policies); first_prefs: the Preferences a new profile starts
@@ -636,7 +707,9 @@ def check(exe, extensions, ids, policies, first_prefs=None, extra=(), timeout=90
     essential, and where the policy test page went. essential: the policies that must be applied without an error.
     prefix: what the engine is started inside (Isolation.prefix); by default a network namespace of its own.
     pages: DadsFam's look is on the engine's own pages, so they are looked at too (last: a reason that starts with
-    PAGES means that everything else works)."""
+    PAGES means that everything else works).
+    top: the engine's switches for DadsFam's top bar, when that is on it: then its main menu is loaded too
+    (extensions["menu"], ids["menu"]) and the bar is tried, before the pages (a reason that starts with TOP)."""
     started = time.monotonic()
     profile = tempfile.mkdtemp(prefix="dadsfam-meerkat-layertest-")
     proc = cdp = None
@@ -648,8 +721,8 @@ def check(exe, extensions, ids, policies, first_prefs=None, extra=(), timeout=90
         cmd = [exe, "--headless", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
                "--disable-background-networking", "--disable-component-update", "--disable-sync", "--no-pings",
                f"--user-data-dir={profile}", "--host-resolver-rules=MAP * ~NOTFOUND",
-               "--load-extension=" + ",".join(extensions[k] for k in ("meerkat", "look", "ublock")),
-               *extra, "about:blank"]
+               "--load-extension=" + ",".join(extensions[k] for k in ("meerkat", "look", "ublock", *(["menu"] if top else []))),
+               *([f"--enable-features={top}"] if top else []), *extra, "about:blank"]
         # crash reports, if any, go in the throwaway profile (Linux: Chromium's config folder), never ~/.config/chromium
         env = dict(os.environ, CHROME_CONFIG_HOME=profile)
         with open(log_path, "wb") as log:
@@ -673,6 +746,13 @@ def check(exe, extensions, ids, policies, first_prefs=None, extra=(), timeout=90
         page = check_test_page_closed(cdp)
         if probe:
             probe({"ublock": answer, "blocked": blocked, "refused_policies": refused, "test_page": page})
+        if top:
+            try:
+                check_top(cdp, ids["menu"], ids["meerkat"], 40)
+            except TopFailed:
+                raise
+            except (Failed, RuntimeError) as e:
+                raise TopFailed(f"{TOP}{e}") from None
         if pages:
             try:
                 check_pages(cdp, 25)

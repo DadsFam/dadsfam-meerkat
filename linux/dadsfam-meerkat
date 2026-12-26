@@ -2,7 +2,10 @@
 # This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
 # distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #
-# DadsFam Meerkat starter:  dadsfam-meerkat [address...]
+# DadsFam Meerkat starter:  dadsfam-meerkat [--classic-top] [address...]
+#
+# --classic-top opens it once with the engine's own top bar, should DadsFam's ever be in the way (close DadsFam Meerkat
+# first).
 #
 # The engine is ungoogled-chromium, downloaded and checked for each person (~/.local/share/dadsfam-meerkat/engines),
 # with DadsFam's layer on it: our words, pictures and policy folder (/etc/dadsfam-meerkat), the start page, rail and
@@ -59,8 +62,18 @@ id=$(sed -n 's/.*"meerkat": *"\([a-p]\{32\}\)".*/\1/p' "$LIB/layer/ids.json" 2>/
 for arg in "$@"; do
   [ "$arg" = --incognito ] && id=
 done
-args=()
+args=() features="" classic=""
 for arg in "$@"; do
+  # When the browser restarts itself it hands back what it was started with: the parts that this starter sets are left
+  # out, because they can be about an engine that was in use before. Of several --enable-features only the last counts,
+  # so they become one.
+  case "$arg" in
+    --classic-top) classic=1; continue ;;
+    --load-extension="$DATA"/engines/*) continue ;;
+    --enable-features=*)
+      features="$(printf %s "$arg" | sed -e 's/^--enable-features=//' -e "s/InitialWebUI,WebUIToolbar//" -e 's/^,*//' -e 's/,*$//')"
+      continue ;;
+  esac
   if [ -n "$id" ] && [[ $arg =~ ^[Hh][Tt][Tt][Pp][Ss]?:// ]]; then
     args+=("chrome-extension://$id/hold.html#$arg")
   else
@@ -82,11 +95,18 @@ fi
 export CHROME_DESKTOP=dadsfam-meerkat.desktop
 export CHROME_WRAPPER=/usr/bin/dadsfam-meerkat
 ext="$ENGINE/extensions"
+load="$ext/meerkat,$ext/look,$ext/ublock"
+# DadsFam's top bar and main menu: there only when they passed the start test on this engine (app/dadsfam_meerkat/top.py)
+if [ -d "$ext/menu" ] && [ -z "$classic" ]; then
+  load="$load,$ext/menu"
+  features="InitialWebUI,WebUIToolbar${features:+,$features}"
+fi
+[ -z "$features" ] || args=(--enable-features="$features" "${args[@]}")
 exec "$ENGINE/chrome" \
   --user-data-dir="$PROFILE" \
   --class=dadsfam-meerkat \
   --ozone-platform-hint=auto \
   --no-first-run \
   --no-default-browser-check \
-  --load-extension="$ext/meerkat,$ext/look,$ext/ublock" \
+  --load-extension="$load" \
   "${args[@]}"

@@ -4,13 +4,13 @@
 """Builds DadsFam Meerkat's layer, and test trees with an engine in them. Nothing is compiled.
 
     python3 -I tools/build.py --layer-only --ublock-crx FILE.crx [--engine DIR] --out DIR
-        the layer as the packages install it, in DIR/layer: Meerkat's two extensions ready to load, the words and
+        the layer as the packages install it, in DIR/layer: Meerkat's extensions ready to load, the words and
         pictures for the engine, the policies, the first settings and uBlock Origin (a plain archive of the files its
         author signed, without Peter Lowe's list, which DadsFam can't pass on; see ublock.bundle()). With an
         unpacked Linux engine, also the English texts that the word rules name (brand/names-en.json), so that the
         Windows engine, which comes without the names of its texts, gets those rules too. tools/release.py uses this.
 
-    python3 -I tools/build.py --engine DIR --engine-version V --ublock-crx FILE.crx --keys DIR --out DIR
+    python3 -I tools/build.py --engine DIR --engine-version V --ublock-crx FILE.crx [--keys DIR] [--level bar] --out DIR
         a test tree (as in phase 1): DIR/root laid out like the computer it goes on, /opt/dadsfam-meerkat (the engine
         with the layer on it, made by the same code that makes the engines on people's computers),
         /etc/dadsfam-meerkat, /usr/share/applications, /usr/share/icons and /usr/bin.
@@ -19,8 +19,9 @@
   --engine-version  its version, such as 159.0.8154.112-1
   --ublock-crx      uBlock Origin's .crx as its author signed it; the signature is checked and its key keeps uBlock's
                     ID (fkgkibajhfbepljeaefdnfnegdcjomkh)
-  --keys            a folder with meerkat.pub.der and look.pub.der, the public keys that fix the IDs of Meerkat's two
-                    own extensions (default: packaging/keys). Public keys only; nothing here is secret.
+  --keys            a folder with meerkat.pub.der, look.pub.der and menu.pub.der, the public keys that fix the IDs of
+                    Meerkat's own extensions (default: packaging/keys). Public keys only; nothing here is secret.
+  --level           a lower level of the layer (app/dadsfam_meerkat/layer.py), as an engine gets it that "full" fails on
   --out             a folder that doesn't exist yet
 
 Needs python3 and rsvg-convert. Every step says what it did; a step that finds something unexpected stops the build
@@ -47,11 +48,15 @@ sys.path.insert(0, os.path.join(ROOT, "app"))
 
 import kinds  # noqa: E402
 import meerkat  # noqa: E402
-from dadsfam_meerkat import brand, crx3, layer, pages, ublock  # noqa: E402
+import top as top_art  # noqa: E402
+from dadsfam_meerkat import brand, crx3, layer, pages, top, ublock  # noqa: E402
 
 UBO_ID = ublock.UBO_ID
 LAYER = os.path.join(ROOT, "layer")
 APP = "opt/dadsfam-meerkat"
+# the glyphs that the main menu shares with Meerkat's own pages (its other ones are in its own icons folder)
+MENU_ICONS = ("back", "bookmarks", "chart", "chevron-right", "download", "history", "info", "key", "lock", "pencil", "plus",
+              "power", "search", "settings", "shield-check", "sync", "trash")
 
 
 def say(what):
@@ -92,18 +97,21 @@ def version():
 
 
 def pictures(work):
-    """The logo, the wordmarks and the Shield buttons, drawn from art/meerkat.py."""
+    """The logo, the wordmarks and the Shield buttons, drawn from art/meerkat.py, and the pictures of the look (the
+    window's frame, the toolbar and the tabs) from art/top.py."""
     svg_dir, png_dir = os.path.join(work, "svg"), os.path.join(work, "png")
     os.makedirs(png_dir, exist_ok=True)
-    for name in meerkat.write_all(svg_dir):
+    for name in [*meerkat.write_all(svg_dir), *top_art.write_all(svg_dir)]:
         if name.endswith(".svg"):
             subprocess.run(["rsvg-convert", os.path.join(svg_dir, name), "-o", os.path.join(png_dir, name[:-4] + ".png")], check=True)
     say(f"pictures drawn: {len(os.listdir(png_dir))}")
     return svg_dir, png_dir
 
 
-def own_extension(src, dest, values, png_dir, images, ext_version):
+def own_extension(src, dest, values, png_dir, images, ext_version, scripts=()):
     shutil.copytree(src, dest, ignore=shutil.ignore_patterns("status.json"))
+    for name in scripts:                          # scripts that name one of Meerkat's own IDs
+        write(os.path.join(dest, name), fill(read(os.path.join(dest, name)), values))
     man_path = os.path.join(dest, "manifest.json")
     man = json.loads(fill(read(man_path), values))
     man["version"] = ext_version                  # the extension is as new as DadsFam Meerkat (VERSION)
@@ -125,10 +133,13 @@ def make_layer(out, ubo_crx, keys=None, ext_version=None, date=None, engine=None
             meerkat_key = f.read()
         with open(os.path.join(keys, "look.pub.der"), "rb") as f:
             look_key = f.read()
-        meerkat_id, look_id = crx3.id_of(meerkat_key), crx3.id_of(look_key)
+        with open(os.path.join(keys, "menu.pub.der"), "rb") as f:
+            menu_key = f.read()
+        meerkat_id, look_id, menu_id = crx3.id_of(meerkat_key), crx3.id_of(look_key), crx3.id_of(menu_key)
         values = {"MEERKAT_ID": meerkat_id, "MEERKAT_KEY": base64.b64encode(meerkat_key).decode(),
-                  "THEME_KEY": base64.b64encode(look_key).decode()}
-        say(f"Meerkat extension {meerkat_id}, look {look_id}")
+                  "THEME_KEY": base64.b64encode(look_key).decode(), "MENU_ID": menu_id,
+                  "MENU_KEY": base64.b64encode(menu_key).decode()}
+        say(f"Meerkat extension {meerkat_id}, look {look_id}, main menu {menu_id}")
         svg_dir, png_dir = pictures(work)
 
         # uBlock Origin from the file its author signed (the signature is checked), as a plain archive without Peter
@@ -161,7 +172,13 @@ def make_layer(out, ubo_crx, keys=None, ext_version=None, date=None, engine=None
                       f, separators=(",", ":"))
         say("Public Suffix List for the Shield: " + ", ".join(f"{k} {len(v)}" for k, v in suffixes.items()))
         own_extension(os.path.join(LAYER, "extensions", "theme"), os.path.join(ext, "look"), values, png_dir,
-                      {"meerkat-48.png": "meerkat-48.png", "meerkat-128.png": "meerkat-128.png"}, ext_version)
+                      {"meerkat-48.png": "meerkat-48.png", "meerkat-128.png": "meerkat-128.png",
+                       **{f"img/{n}.png": f"{n}.png" for n in top_art.NAMES}}, ext_version)
+        own_extension(os.path.join(LAYER, "extensions", "menu"), os.path.join(ext, "menu"), values, png_dir,
+                      {f"img/meerkat-{n}.png": f"meerkat-{n}.png" for n in (16, 32, 48)}, ext_version, scripts=("menu.js",))
+        for name in MENU_ICONS:
+            shutil.copyfile(os.path.join(LAYER, "extensions", "meerkat", "icons", f"{name}.svg"),
+                            os.path.join(ext, "menu", "icons", f"{name}.svg"))
 
         shutil.copytree(os.path.join(LAYER, "brand"), os.path.join(out, "brand"))
         if engine:
@@ -170,6 +187,7 @@ def make_layer(out, ubo_crx, keys=None, ext_version=None, date=None, engine=None
             say(f"English texts of {len(english)} named texts kept for engines without names")
         shutil.copytree(png_dir, os.path.join(out, "pictures"))
         pages.Look(os.path.join(LAYER, "pages"))              # stops here if a style can't be put into a page
+        top.read(os.path.join(LAYER, "pages"), menu_id, meerkat_id)       # or if the top bar's parts can't be
         shutil.copytree(os.path.join(LAYER, "pages"), os.path.join(out, "pages"))
         shutil.copyfile(os.path.join(svg_dir, "logo.svg"), os.path.join(out, "pictures", "logo.svg"))
         for level in ("managed", "recommended"):
@@ -180,7 +198,7 @@ def make_layer(out, ubo_crx, keys=None, ext_version=None, date=None, engine=None
         text = fill(read(os.path.join(LAYER, "first-preferences.json")), values)
         json.loads(text)
         write(os.path.join(out, "first-preferences.json"), text)
-        ids = {"version": ext_version, "date": date, "meerkat": meerkat_id, "look": look_id, "ublock": UBO_ID,
+        ids = {"version": ext_version, "date": date, "meerkat": meerkat_id, "look": look_id, "menu": menu_id, "ublock": UBO_ID,
                "ublock_version": ubo_version}
         write(os.path.join(out, "ids.json"), json.dumps(ids, indent=1) + "\n")
         # who may talk to the helper that brings things over from DadsFam Browser: Meerkat's own extension only
@@ -210,10 +228,10 @@ def test_tree(a):
     say("engine copied")
     lay = layer.Layer(lay_dir)
     try:
-        info = layer.apply(app, "linux", lay, "full", lay.bundled_ublock(), {"engine": a.engine_version}, lambda line: say(line))
+        info = layer.apply(app, "linux", lay, a.level, lay.bundled_ublock(), {"engine": a.engine_version}, lambda line: say(line))
     except layer.PolicyPlaceFailed as e:
         raise SystemExit(f"the engine's policy folder couldn't be changed ({e}); refusing to build a Meerkat that shares policies")
-    say("extensions in place: meerkat, look, ublock")
+    say(f"extensions in place: {', '.join(info['extensions'])}")
     for level in ("managed", "recommended"):
         dest = os.path.join(root, "etc/dadsfam-meerkat", level)
         os.makedirs(dest, exist_ok=True)
@@ -246,6 +264,7 @@ def main(argv):
     ap.add_argument("--engine-version")
     ap.add_argument("--ublock-crx", required=True)
     ap.add_argument("--keys")
+    ap.add_argument("--level", choices=layer.LEVELS, default="full")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv[1:])
     if os.path.exists(a.out):

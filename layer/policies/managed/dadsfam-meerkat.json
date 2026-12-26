@@ -65,7 +65,8 @@
   "DnsOverHttpsTemplates": "https://dns.dadsfam.co.za/dns-query/shield{?dns}",
 
   "ExtensionSettings": {
-    "@MEERKAT_ID@": { "toolbar_pin": "force_pinned" }
+    "@MEERKAT_ID@": { "toolbar_pin": "force_pinned" },
+    "@MENU_ID@": { "toolbar_pin": "force_pinned" }
   },
 
   "3rdparty": {

@@ -1,27 +1,29 @@
 # This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
 # distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """DadsFam's layer on an engine folder: the name, words and pictures, our own policy folder (or registry key), and the
-three extensions (Meerkat's own, the look, and uBlock Origin with DadsFam's changes). The same code makes the test
+extensions (Meerkat's own, the look, uBlock Origin with DadsFam's changes, and the main menu). The same code makes the test
 folders at DadsFam and the engine folders on the person's computer.
 
 An engine folder is only ever made, never changed once it is in use. The files that the layer changes are kept as the
 engine brought them, in ENGINE/.dadsfam-original (hard links: they take no extra room until the layer has replaced
 them), so the layer can be put on again later, for example after a DadsFam update, without downloading the engine again.
-The program file itself is not kept twice: its few changed names can be put back exactly (brand.set_paths).
+The program file itself is not kept twice: its few changed names and colours can be put back exactly (brand.set_paths).
 
-Levels: "full" is everything; "words" leaves the engine's own pages (settings, history and so on) without DadsFam's
-look; "plain" leaves the engine's own words and pictures too. The lower ones are only used when the one above stops a
-new engine from working: a security update never waits for DadsFam's words or look."""
+Levels: "full" is everything; "bar" has the engine's own top bar and main menu, as in DadsFam Meerkat 1.1 (top.py);
+"words" leaves the engine's own pages (settings, history and so on) without DadsFam's look too; "plain" leaves the
+engine's own words and pictures as well. The lower ones are only used when the one above stops a new engine from working:
+a security update never waits for DadsFam's words or look."""
 import os
 import shutil
 import sys
 
 from . import brand, pages, ublock, util
+from . import top as bar
 
 INFO = "meerkat-engine.json"
 INITIAL = "initial_preferences"
 ORIGINAL = ".dadsfam-original"
-LEVELS = ("full", "words", "plain")
+LEVELS = ("full", "bar", "words", "plain")
 
 
 class Layer:
@@ -36,6 +38,7 @@ class Layer:
         self.date = ids["date"]
         self.meerkat_id = ids["meerkat"]
         self.look_id = ids["look"]
+        self.menu_id = ids["menu"]
 
     def ublock_dir(self):
         """The package's own uBlock Origin folder: the only place a plain uBlock Origin archive is taken from."""
@@ -150,6 +153,10 @@ class WordsFailed(Exception):
     """The words or pictures couldn't be put in; the engine can still be used with its own ("plain")."""
 
 
+class TopFailed(Exception):
+    """DadsFam's top bar couldn't be put in; the engine's own can still be used ("bar")."""
+
+
 class PagesFailed(Exception):
     """The look couldn't be put on the engine's pages; they can still be used as they are ("words")."""
 
@@ -164,7 +171,7 @@ class UblockFailed(Exception):
 
 def apply(engine, platform, layer, level, ubo_package, facts, out=print):
     """Puts the layer on an engine folder that is ours alone (fresh from its archive, or made by clone()). The words and
-    pictures may be left out (levels "words" and "plain") but never our policy place: without it DadsFam's safety settings would be
+    pictures may be left out (the lower levels) but never our policy place: without it DadsFam's safety settings would be
     missing, so PolicyPlaceFailed stops the engine from being used at all."""
     if level not in LEVELS:
         raise ValueError(f"no such level: {level}")
@@ -177,14 +184,18 @@ def apply(engine, platform, layer, level, ubo_package, facts, out=print):
         except Exception as e:  # noqa: BLE001 - whatever it is, the engine's own words are the way out
             restore_originals(engine)
             raise WordsFailed(f"{type(e).__name__}: {e}") from None
-    if level == "full":
+    if level in ("full", "bar"):
+        looks = os.path.join(layer.folder, pages.FOLDER)
         try:
-            pages.dress(engine, os.path.join(layer.folder, pages.FOLDER), out)
+            pages.dress(engine, looks, out, (lambda pak: bar.dress(pak, looks, layer.menu_id, layer.meerkat_id, out)) if level == "full" else None)
+        except bar.NotThere as e:
+            restore_originals(engine)
+            raise TopFailed(str(e)) from None
         except Exception as e:  # noqa: BLE001 - whatever it is, the engine's own pages are the way out
             restore_originals(engine)
             raise PagesFailed(f"{type(e).__name__}: {e}") from None
     try:
-        brand.set_paths(engine, platform, True, out)
+        brand.set_paths(engine, platform, True, out, level in ("full", "bar"))
     except ValueError as e:
         raise PolicyPlaceFailed(str(e)) from None
     # an OSError (a file held open for a moment, a full disk) is about this computer, not the engine: it goes up as it
@@ -193,8 +204,10 @@ def apply(engine, platform, layer, level, ubo_package, facts, out=print):
     if os.path.exists(ext):
         shutil.rmtree(ext)
     os.makedirs(ext)
-    for name in ("meerkat", "look"):
+    for name in ("meerkat", "look", *([bar.MENU] if level == "full" else [])):
         shutil.copytree(os.path.join(layer.folder, "extensions", name), os.path.join(ext, name))
+    if level != "full":
+        plain_look(os.path.join(ext, "look"))
     try:
         ubo_version = ublock.patch(ubo_package, os.path.join(ext, "ublock"), layer.meerkat_id, layer.folder,
                                    layer.version, layer.date, out)
@@ -205,7 +218,8 @@ def apply(engine, platform, layer, level, ubo_package, facts, out=print):
     write_initial_preferences(engine, layer)
     info = dict(facts)
     info.update({"layer": layer.version, "level": level, "ublock": ubo_version, "made": util.iso(util.now()),
-                 "extensions": {"meerkat": layer.meerkat_id, "look": layer.look_id, "ublock": ublock.UBO_ID}})
+                 "extensions": {"meerkat": layer.meerkat_id, "look": layer.look_id, "ublock": ublock.UBO_ID,
+                                **({bar.MENU: layer.menu_id} if level == "full" else {})}})
     util.write_json(os.path.join(engine, INFO), info)
     # for the Linux starter, which only needs to compare two short texts
     util.atomic_write(os.path.join(engine, ".layer-version"), layer.version + "\n")
@@ -234,10 +248,20 @@ def write_initial_preferences(engine, layer):
     util.write_json(os.path.join(engine, INITIAL), {**prefs, **FIRST_RUN})
 
 
+def plain_look(folder):
+    """The look without its pictures (they are drawn for DadsFam's own top bar): its colours alone, as in 1.1."""
+    path = os.path.join(folder, "manifest.json")
+    look = util.read_json(path)
+    pictures = look["theme"].pop("images", {})
+    for name in set(pictures.values()):
+        os.unlink(os.path.join(folder, name))
+    util.write_json(path, look)
+
+
 def info(engine):
     return util.read_json(os.path.join(engine, INFO)) or {}
 
 
 def extension_dirs(engine):
     ext = os.path.join(engine, "extensions")
-    return [os.path.join(ext, n) for n in ("meerkat", "look", "ublock")]
+    return [os.path.join(ext, n) for n in ("meerkat", "look", "ublock", bar.MENU) if os.path.isdir(os.path.join(ext, n))]

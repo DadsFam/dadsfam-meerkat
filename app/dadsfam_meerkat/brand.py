@@ -13,7 +13,7 @@ import re
 import shutil
 import struct
 
-from . import util
+from . import colours, util
 from .pak import Pak, read_names
 
 ENGLISH = ("en-US", "en-GB")
@@ -310,10 +310,13 @@ def _copy_patched(path, changes):
     util.replace(tmp, path)
 
 
-def set_paths(engine, platform, ours=True, out=print):
+def set_paths(engine, platform, ours=True, out=print, navy=None):
     """Puts our names in (ours=True) or the engine's own back. A required name has to be there exactly once, as the
-    engine's or as ours; otherwise nothing is changed and ValueError says why. Returns the number of changes."""
+    engine's or as ours; otherwise nothing is changed and ValueError says why. navy: whether the engine's own menus and
+    small windows get DadsFam's colours (colours.py; as ours when it isn't given), in the same go, because a program
+    file is big. Returns the number of changed names."""
     total = 0
+    navy = ours if navy is None else navy
     for name in path_files(platform):
         path = os.path.join(engine, name)
         with open(path, "rb") as f:
@@ -334,9 +337,16 @@ def set_paths(engine, platform, ours=True, out=print):
                 continue
             if n_other:
                 changes.append((data.find(other), want))
+        tints = []
+        if name == colours.FILES[platform]:
+            tints = colours.changes(data, navy)
+            if tints is None:
+                out(f"{name}: the colours of its menus aren't where they were in other engines; left as they are")
+            elif tints:
+                out(f"{name}: its menus now have {'DadsFam' if navy else 'the engine'}'s colours")
         del data
-        if changes:
-            _copy_patched(path, changes)
+        if changes or tints:
+            _copy_patched(path, changes + (tints or []))
             for at, want in changes:
                 out(f"{name}: now {_shown(want, platform)}")
         total += len(changes)

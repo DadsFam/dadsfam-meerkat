@@ -14,6 +14,7 @@
  *                                                    last window has closed)
  *   "DadsFam Meerkat.exe" --bring-over               bring things over from DadsFam Browser (what was chosen comes on
  *                                                    standard input, from bringover.py), then start the browser again
+ *   "DadsFam Meerkat.exe" --classic-top              the browser, once with the engine's own top bar
  *   "DadsFam Meerkat.exe" --version
  *
  * The engine is ungoogled-chromium, downloaded and checked for each person by the updater (the embedded Python in
@@ -682,9 +683,18 @@ static int layer_update(void) {
   return 1;
 }
 
+/* The switches that start_browser puts on the line itself. */
+static int ours(const wchar_t *arg) {
+  return !wcscmp(arg, L"--classic-top") || !wcsncmp(arg, L"--enable-features=", 18);
+}
+
 static int start_browser(const wchar_t *engine, int argc, wchar_t **argv) {
   wchar_t *exe = wfmt(L"%ls\\chrome.exe", engine), *line = wfmt(L"\"%ls\"", exe), *id = meerkat_id(), *longer;
   wchar_t *ext = wfmt(L"%ls\\extensions\\meerkat,%ls\\extensions\\look,%ls\\extensions\\ublock", engine, engine, engine);
+  /* DadsFam's top bar and main menu: there only when they passed the start test on this engine (top.py). --classic-top
+   * opens it once with the engine's own bar. Of several --enable-features only the last counts, so they become one. */
+  int own_top = is_file(wfmt(L"%ls\\extensions\\menu\\manifest.json", engine));
+  wchar_t *features = NULL;
   const wchar_t *single = single_argument();
   HANDLE p;
   DWORD pid = 0;
@@ -695,13 +705,22 @@ static int start_browser(const wchar_t *engine, int argc, wchar_t **argv) {
    * settings back to its own. Once the profile exists, its first run is over. */
   if (is_file(wfmt(L"%ls\\Default\\Preferences", at.profile))) add_arg(&line, L"--no-first-run");
   add_arg(&line, L"--no-default-browser-check");
+  for (int i = 1; i < argc && wcscmp(argv[i], L"--single-argument"); i++) {
+    if (!wcscmp(argv[i], L"--classic-top")) own_top = 0;
+    if (!wcsncmp(argv[i], L"--enable-features=", 18)) features = argv[i] + 18;
+  }
+  if (own_top) {
+    ext = wfmt(L"%ls,%ls\\extensions\\menu", ext, engine);
+    features = features ? wfmt(L"InitialWebUI,WebUIToolbar,%ls", features) : L"InitialWebUI,WebUIToolbar";
+  }
   add_arg(&line, wfmt(L"--load-extension=%ls", ext));
+  if (features) add_arg(&line, wfmt(L"--enable-features=%ls", features));
   for (int i = 1; i < argc; i++)
     if (!wcscmp(argv[i], L"--incognito")) id = NULL;      /* private windows can't show Meerkat's pages */
   if (single) {
     /* a clicked link or file, as it came; a link goes through Meerkat's hold page, which opens it once uBlock Origin is
      * ready to filter (a page that loaded before that would be loaded twice, and a one-time link used up) */
-    for (int i = 1; i < argc && wcscmp(argv[i], L"--single-argument"); i++) add_arg(&line, argv[i]);
+    for (int i = 1; i < argc && wcscmp(argv[i], L"--single-argument"); i++) if (!ours(argv[i])) add_arg(&line, argv[i]);
     if (id && web_address(single + (*single ? 1 : 0)))
       longer = wfmt(L"%ls --single-argument chrome-extension://%ls/hold.html#%ls", line, id, single + 1);
     else
@@ -710,7 +729,7 @@ static int start_browser(const wchar_t *engine, int argc, wchar_t **argv) {
     line = longer;
   } else {
     for (int i = 1; i < argc; i++)
-      add_arg(&line, id && web_address(argv[i]) ? wfmt(L"chrome-extension://%ls/hold.html#%ls", id, argv[i]) : argv[i]);
+      if (!ours(argv[i])) add_arg(&line, id && web_address(argv[i]) ? wfmt(L"chrome-extension://%ls/hold.html#%ls", id, argv[i]) : argv[i]);
   }
   p = start(exe, line, 0, NULL, &pid);
   if (!p) return 0;

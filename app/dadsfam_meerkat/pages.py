@@ -5,7 +5,8 @@ panel's pages, print preview and the error pages. They live in the engine's reso
 
 Only styles are added, never code: these pages may change every setting, so nothing that runs is put into them, and the
 styles are checked (style_text) so that they can't end the text they are put into. The engine's own styles stay; ours
-come after them.
+come after them. (The toolbar has a page of its own, which can't change settings; top.py dresses that one, and puts a
+few lines of code in it so that its menu button opens DadsFam's menu.)
 
 A page's number in resources.pak and the short names inside it change with every engine, so nothing is found by those:
 
@@ -50,6 +51,22 @@ def style_text(css, where):
     return css
 
 
+def pieces(text, where):
+    """The pieces of a file like parts.css: ({part name: css}, {text in the styles: css}, {text in a style file: css})."""
+    parts, texts, sheets = {}, {}, {}
+    found = _PIECE.split(text)
+    for i in range(1, len(found), 3):
+        kind, names, css = found[i:i + 3]
+        css = style_text(css, f"{where}: {kind} {names}")
+        if kind == "part":
+            for name in names.split():
+                parts[name] = parts.get(name, "") + css
+        else:
+            to = texts if kind == "with" else sheets
+            to[names] = to.get(names, "") + css
+    return parts, texts, sheets
+
+
 class Look:
     def __init__(self, folder):
         def read(name):
@@ -59,17 +76,7 @@ class Look:
         self.errors = style_text(read("errors.css"), "errors.css")
         if MARK not in self.everywhere:
             raise ValueError(f"everywhere.css has no {MARK}")
-        self.parts, self.texts, self.sheets = {}, {}, {}
-        pieces = _PIECE.split(read("parts.css"))
-        for i in range(1, len(pieces), 3):
-            kind, names, css = pieces[i:i + 3]
-            css = style_text(css, f"parts.css: {kind} {names}")
-            if kind == "part":
-                for name in names.split():
-                    self.parts[name] = self.parts.get(name, "") + css
-            else:
-                where = self.texts if kind == "with" else self.sheets
-                where[names] = where.get(names, "") + css
+        self.parts, self.texts, self.sheets = pieces(read("parts.css"), "parts.css")
 
 
 def _function_css(text, name):
@@ -145,7 +152,12 @@ def dress_script(text, look, found, known):
     return "".join(out) + text[last:]
 
 
-def _open(blob):
+def part_names(text):
+    """The parts (custom elements) that a script defines."""
+    return {m.group(1) for m in _IS.finditer(text)}
+
+
+def open_text(blob):
     """(text, was it packed) or None for what isn't text."""
     packed = blob[:2] == b"\x1f\x8b"
     if not packed and (blob[:4] in (b"\x89PNG", b"RIFF", b"GIF8") or blob[:2] == b"\x1e\x9b"):
@@ -161,13 +173,14 @@ def _is_style_file(text):
     return "{" in text and "<" not in text and "function" not in text and "import" not in text and "=>" not in text
 
 
-def dress_pack(pak, look, out=print):
-    """Our look in every page of the pack. Returns how many resources were changed."""
+def dress_pack(pak, look, out=print, skip=()):
+    """Our look in every page of the pack but the ones in skip (the top bar's: top.py). Returns how many resources were
+    changed."""
     found, known, new, texts = set(), {}, {}, {}
     for number, blob in pak.items.items():
-        if len(blob) < 60:
+        if len(blob) < 60 or number in skip:
             continue
-        opened = _open(blob)
+        opened = open_text(blob)
         if not opened:
             continue
         text, packed = opened
@@ -209,11 +222,13 @@ def dress_pack(pak, look, out=print):
     return len(new)
 
 
-def dress(engine, folder, out=print):
-    """The look from folder (the layer's "pages") on the pages of an engine folder."""
+def dress(engine, folder, out=print, before=None):
+    """The look from folder (the layer's "pages") on the pages of an engine folder. before(pak), if given, changes the
+    pack first and returns the numbers this look then leaves alone."""
     path = os.path.join(engine, PACK)
     pak = Pak.read(path)
-    n = dress_pack(pak, Look(folder), out)
+    done = before(pak) if before else ()
+    n = dress_pack(pak, Look(folder), out, done) + len(done)
     if n:
         pak.write(path)
     return n

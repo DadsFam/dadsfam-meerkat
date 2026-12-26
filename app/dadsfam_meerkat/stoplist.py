@@ -10,6 +10,9 @@ key (the same "ed25519 KEYID BASE64" lines as SHA256SUMS.sig):
     {"product": "dadsfam-meerkat", "serial": 2, "issued": "2026-12-20T00:00:00Z",
      "engine": ["159.0.8154.58-2"], "ublock": [], "layer": [], "note": "why, in a few words"}
 
+"top" (since 1.2.0; older ones pass it over) names engines that are used, but with their own top bar instead of
+DadsFam's: a tag or number as in "engine", a whole Chromium version ("160"), or "all".
+
 The serial number only goes up. The highest one seen is remembered, and a list with a lower number is refused, so an
 old list can't be passed off as the new one. It fails closed: without a list that is signed, readable and not older than
 the last one, no new engine and no new uBlock Origin is installed (what is installed keeps working).
@@ -41,6 +44,7 @@ class StopList:
         self.engine = set(obj.get("engine", []))
         self.ublock = set(obj.get("ublock", []))
         self.layer = set(obj.get("layer", []))
+        self.top = set(obj.get("top", []))
         self.note = obj.get("note", "")
         self.data = self.sig = None       # the list as GitHub sent it, to keep a copy of
         self.copy = None                  # the kept copy that was used instead, when GitHub had none
@@ -61,7 +65,7 @@ def parse(data, sig, key_raw, highest):
     serial = obj.get("serial")
     if not isinstance(serial, int) or isinstance(serial, bool) or serial < 1:
         raise StopListError("the stop list has no serial number")
-    for k in ("engine", "ublock", "layer"):
+    for k in ("engine", "ublock", "layer", "top"):
         v = obj.get(k, [])
         if not isinstance(v, list) or not all(isinstance(x, str) and re.fullmatch(r"[0-9A-Za-z._-]{1,40}", x) for x in v):
             raise StopListError(f"the stop list's {k} part can't be read")
