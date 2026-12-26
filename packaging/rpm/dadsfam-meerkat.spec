@@ -57,7 +57,8 @@ Requires:       libudev.so.1()(64bit)
 # the "Getting DadsFam Meerkat ready" window and the update question, also where weak dependencies are left out
 Requires:       python3-gobject
 Requires:       gtk4
-Requires:       gobject-introspection
+# that window needs this too; only recommended, because the updater's fallback without dnf (rpm) can't bring a new package
+Recommends:     gobject-introspection
 Recommends:     zenity
 Recommends:     mesa-dri-drivers
 Recommends:     google-noto-sans-fonts

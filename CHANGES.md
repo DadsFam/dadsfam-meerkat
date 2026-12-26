@@ -22,7 +22,7 @@ in about a second, and is drawn by the graphics card again.
 - Guest windows are off: extensions, and so the Shield, can't run in them.
 - Filters people add to uBlock Origin themselves ("My filters") are kept and used.
 - On a Fedora without a certain small package, the "Getting DadsFam Meerkat ready" window didn't show. The package now
-  asks for it.
+  recommends it, so dnf brings it along.
 - On Windows, the line under a new tab says "Safety settings set by DadsFam" instead of "Managed by your organization".
 - When a new engine closes straight after starting, twice, DadsFam Meerkat goes back to the one that last worked, also
   when it was opened again right after closing.
