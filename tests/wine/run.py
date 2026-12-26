@@ -663,6 +663,40 @@ def t_kept():
            and "wasn't found" in str(answer.get("says")), answer)
 
 
+def t_edge():
+    """Microsoft Edge on Windows: favourites and history can come over; its passwords stay Edge's, and the page says how
+    to take them out. (The profile was made by the real Edge on Linux, see tests/bringover/edge_side.py.)"""
+    import edge_side
+    top = f"{LOCAL}/Microsoft/Edge/User Data"
+    os.makedirs(os.path.dirname(top), exist_ok=True)
+    shutil.copytree("/old/edge", top)
+    sh(["chown", "-hR", "person:person", f"{LOCAL}/Microsoft"])
+    mid = jread(f"{PROG}/layer/ids.json", {}).get("meerkat")
+    open_browser()
+    keep.tab(9333, f"chrome-extension://{mid}/import.html")
+    page, end, says = "/import.html", time.monotonic() + 60, None
+    while time.monotonic() < end and not isinstance(says, list):
+        time.sleep(1)
+        keep.ask(9333, page, "document.getElementById('choose').hidden && [...document.querySelectorAll('#source-list button')].find(b => b.textContent == 'Microsoft Edge')?.click()")
+        says = keep.ask(9333, page, "document.getElementById('choose').hidden ? null : ['found-title','n-bookmarks','n-history','n-passwords'].map(i => document.getElementById(i).textContent)")
+    record("Edge: the page shows what it has", says == ["Found in Microsoft Edge", *edge_side.FOUND], says)
+    locked = keep.ask(9333, page, "[document.getElementById('locked-row').hidden, document.getElementById('do-passwords').disabled]")
+    record("Edge: its passwords stay locked, and the page says how to take them out", locked == [False, True], locked)
+    shot("edge-found")
+    before = jread(f"{DATA}/bring-over.json")
+    keep.ask(9333, page, "document.getElementById('go').click()", 5)
+    end, got = time.monotonic() + 180, None
+    while time.monotonic() < end:
+        time.sleep(1.5)
+        got = jread(f"{DATA}/bring-over.json")
+        if got != before and "/import.html#done" in sh("ps -eo args").stdout:
+            break
+    record("Edge: favourites and history came over", got and got != before and got.get("browser") == "Microsoft Edge" and "passwords" not in got
+           and got.get("bookmarks") == {"added": 4, "already": 0, "bad": 0} and (got.get("history") or {}).get("added") == 3, got)
+    time.sleep(3)
+    close_browser()
+
+
 def t_bring():
     """Bringing things over from DadsFam Browser, from the page's own button to what is in Meerkat afterwards."""
     import make_old
@@ -768,6 +802,8 @@ def main():
         t_kept()
     elif first and os.environ.get("ONLY_BRING") == "1":
         t_bring()
+        if os.path.isdir("/old/edge"):
+            t_edge()
     elif first:
         t_browser()
         t_links()
@@ -776,6 +812,8 @@ def main():
             t_layer_update()
         if os.path.isdir("/old"):
             t_bring()
+        if os.path.isdir("/old/edge"):
+            t_edge()
     for name in ("update.log", "state.json", "status.json"):
         if os.path.exists(f"{DATA}/{name}"):
             shutil.copyfile(f"{DATA}/{name}", f"{OUT}/person-{name}")

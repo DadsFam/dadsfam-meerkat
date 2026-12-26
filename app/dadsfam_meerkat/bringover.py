@@ -1,13 +1,14 @@
 # This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
 # distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-"""Brings bookmarks, history and saved passwords over from DadsFam Browser, when the person asks for it on Meerkat's
+"""Brings bookmarks, history and saved passwords over from DadsFam Browser or Microsoft Edge, when the person asks for it on Meerkat's
 "Bring your things over" page (import.html).
 
 1. The page talks to the helper (host(), the browser starts it: Chromium's native messaging). Only Meerkat's own
-   extension may. The helper looks at the old profile and says what is there; nothing is changed.
+   extension may. The helper says which browsers are here (sources()), looks at the one the person picks and says what
+   is there; nothing is changed.
 2. "Bring them over" makes the helper start the job (Job.run) in a process of its own, with what the person chose and,
    where there is one, the primary password, through a pipe. The job
-   - reads everything from the old profile first (olddata.py; that profile is never written to),
+   - reads everything from the old profile first (olddata.py, edgedata.py; that profile is never written to),
    - closes the browser the ordinary way (the open tabs come back afterwards),
    - gives bookmarks and passwords to the engine itself, started out of sight on the same profile and with no network,
      so that the passwords are locked by the engine the way it locks its own; they only travel through a pipe,
@@ -17,6 +18,7 @@
 What is in Meerkat already wins: a bookmark that is in the same folder, a password for the same name on the same site and
 a visit that came over before are left as they are, so doing it twice adds nothing twice. No password is ever written to
 a readable file."""
+import hashlib
 import json
 import os
 import shutil
@@ -27,7 +29,7 @@ import subprocess
 import sys
 import time
 
-from . import layercheck, olddata, selftest, util
+from . import edgedata, layercheck, olddata, selftest, util
 from .olddata import NeedsPrimary, OldProblem
 
 NAME = "za.co.dadsfam.meerkat"
@@ -49,6 +51,23 @@ def _page_url(places):
     return f"chrome-extension://{ids.get('meerkat')}/import.html#done"
 
 
+# ------------------------------------------------------------------------------------------------ the browsers
+
+def sources():
+    """What can be brought over from, by its name for the page: {id: a reader}. An id is all the page can ask for: it
+    never gives the helper a folder."""
+    old = olddata.Old()
+    out = {"dadsfam": old} if old.there() else {}
+    for e in edgedata.profiles():
+        out["edge-" + hashlib.sha256(os.fsencode(e.folder)).hexdigest()[:12]] = e
+    return out
+
+
+def _listed(found):
+    several = sum(k != "dadsfam" for k in found) > 1
+    return [{"id": k, "browser": r.browser, "profile": r.label() if several and k != "dadsfam" else ""} for k, r in found.items()]
+
+
 # ------------------------------------------------------------------------------------------------ the helper
 
 def _read_message(stream):
@@ -67,14 +86,17 @@ def answer(message, places=None, start=None):
     places = places or util.Places()
     what = message.get("what")
     last = util.read_json(os.path.join(places.data, RESULT))
-    old = olddata.Old()
     if what == "peek":                              # quick, for the start page: is there anything at all?
-        return {"ok": True, "found": old.there(), "last": last}
+        return {"ok": True, "sources": [k.partition("-")[0] for k in sources()], "last": last}
+    if what == "list":
+        return {"ok": True, "sources": _listed(sources()), "last": last}
+    if what in ("look", "start"):
+        old = sources().get(message.get("source"))
+        if not old:
+            return {"ok": False, "problem": "That browser's data isn't there any more. Nothing was changed."}
     if what == "look":
-        if not old.there():
-            return {"ok": True, "found": False, "last": last}
         with old:
-            return {"ok": True, "found": True, "last": last, **old.look()}
+            return {"ok": True, "browser": old.browser, **old.look()}
     if what == "start":
         choice = {k: bool(message.get(k)) for k in WHAT}
         if not any(choice.values()):
@@ -85,7 +107,7 @@ def answer(message, places=None, start=None):
         if choice["passwords"]:
             with old:
                 old.check_primary(primary)          # before anything closes
-        (start or _start_job)(places, {**choice, "primary": primary})
+        (start or _start_job)(places, {**choice, "source": message["source"], "primary": primary})
         return {"ok": True}
     return {"ok": False, "problem": "Meerkat's page and its helper don't match. Close Meerkat and open it again."}
 
@@ -299,15 +321,19 @@ class Job:
             self.result["problem"] = "Something went wrong half-way. What came over is listed here; you can try again safely."
         finally:
             self.choice["primary"] = ""
-            util.log("brought over from DadsFam Browser: " + json.dumps(self.result))
+            util.log("brought over: " + json.dumps(self.result))
             util.write_json(os.path.join(self.p.data, RESULT), self.result, 0o600)
             lock.drop()
         return self.result
 
     def _work(self):
         c = self.choice
-        self.say("reading", "Reading DadsFam Browser…")
-        with olddata.Old() as old:
+        old = sources().get(c.get("source"))
+        if not old:
+            raise OldProblem("That browser's data isn't there any more. Nothing was changed.")
+        self.result["browser"] = old.browser
+        self.say("reading", f"Reading {old.browser}…")
+        with old:
             tree = old.bookmarks() if c.get("bookmarks") else {"bar": [], "other": []}
             marks = [m for part in ("bar", "other") for m in _flat(tree[part], [part])]
             visits = old.history() if c.get("history") else []

@@ -15,6 +15,9 @@
   <categories><category>Network</category><category>WebBrowser</category></categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.1.1" date="2026-12-26">
+      <description><p>Brings bookmarks, history and passwords over from Microsoft Edge too.</p></description>
+    </release>
     <release version="1.1.0" date="2026-12-26">
       <description><p>Brings bookmarks, history and passwords over from DadsFam Browser, has DadsFam's look on every page, and opens fast on older AMD graphics cards.</p></description>
     </release>

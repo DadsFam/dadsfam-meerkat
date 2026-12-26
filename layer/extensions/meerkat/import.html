@@ -17,7 +17,7 @@
     <span class="mark" aria-hidden="true"><span class="glyph g-download"></span></span>
     <div>
       <h1>Bring your things over</h1>
-      <p class="lead">Your bookmarks, history and saved passwords from DadsFam Browser on this computer. DadsFam Browser keeps everything it has.</p>
+      <p class="lead">Your bookmarks, history and saved passwords from DadsFam Browser or Microsoft Edge on this computer. The other browser keeps everything it has.</p>
     </div>
   </header>
 
@@ -28,15 +28,20 @@
     <div class="actions">
       <button type="button" class="main" id="see-bookmarks"><span class="glyph g-bookmarks"></span>See your bookmarks</button>
       <button type="button" class="soft" id="see-passwords"><span class="glyph g-key"></span>See your passwords</button>
-      <button type="button" class="quiet" id="once-more">Bring over again</button>
+      <button type="button" class="quiet" id="once-more">Bring more over</button>
     </div>
   </section>
 
-  <section class="card" id="say" role="status"><p id="say-words">Looking for DadsFam Browser on this computer…</p>
+  <section class="card" id="say" role="status"><p id="say-words">Looking for your other browsers on this computer…</p>
     <button type="button" class="soft" id="look-again" hidden>Look again</button></section>
 
+  <section class="card" id="sources" hidden>
+    <h2>Where are your things?</h2>
+    <div class="actions" id="source-list"></div>
+  </section>
+
   <form class="card" id="choose" hidden>
-    <h2>Found in DadsFam Browser</h2>
+    <h2 id="found-title"></h2>
     <ul class="rows">
       <li><span class="icon"><span class="glyph g-bookmarks"></span></span>
         <label class="words" for="do-bookmarks"><strong>Bookmarks</strong><span id="n-bookmarks"></span></label>
@@ -48,6 +53,14 @@
         <label class="words" for="do-passwords"><strong>Saved passwords</strong><span id="n-passwords"></span></label>
         <input type="checkbox" id="do-passwords" class="tick"></li>
     </ul>
+    <div id="locked-row" hidden>
+      <p id="locked-why"></p>
+      <ol>
+        <li>In Edge, open <strong>edge://settings/autofill/passwords</strong> and choose <strong>Export passwords</strong> in its menu.</li>
+        <li>Here, open <button type="button" class="quiet" id="open-csv">Meerkat's password settings<span class="glyph g-external"></span></button> and choose <strong>Select file</strong> next to Import passwords.</li>
+        <li>Delete the file straight away and empty the bin: anybody who gets it can read your passwords.</li>
+      </ol>
+    </div>
     <div id="primary-row" hidden>
       <label for="primary">DadsFam Browser's primary password</label>
       <input type="password" id="primary" autocomplete="off" spellcheck="false" maxlength="1000" aria-describedby="primary-words">
@@ -61,6 +74,7 @@
     </div>
   </form>
 
+  <p class="small">Your things are in another browser, or in a file? <button type="button" class="quiet" id="other-ways">Other ways to import</button></p>
   <p class="small">Everything stays on this computer. Your passwords go straight into Meerkat's own password store; no file with readable passwords is made.</p>
 </main>
 <script type="module" src="import.js"></script>

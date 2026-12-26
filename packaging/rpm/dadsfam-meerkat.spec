@@ -105,6 +105,9 @@ fi
 /usr/share/licenses/dadsfam-meerkat/
 
 %changelog
+* Sat Dec 26 2026 DadsFam - 1.1.1-1
+- Brings bookmarks, history and passwords over from Microsoft Edge too; the engine's import page leads to DadsFam's
+
 * Sat Dec 26 2026 DadsFam - 1.1.0-1
 - Brings bookmarks, history and passwords over from DadsFam Browser; the DadsFam look on every page of the browser;
   opens fast again on older AMD graphics cards

@@ -5,7 +5,8 @@
 # DadsFam Meerkat's Windows parts under Wine, in a throwaway container (see run.py).
 #   tests/wine/wine.sh RELEASE_FOLDER [NEWER_RELEASE]
 #   ONLY_UPDATE=1: only the way from one release to the newer one. OLD=FOLDER: made-up DadsFam Browser profiles
-#   (tests/bringover/make_old.py), to bring things over from; ONLY_BRING=1: only that.
+#   (tests/bringover/make_old.py), to bring things over from, and in "edge" a made-up
+#   Microsoft Edge profile (what tests/bringover/run.sh leaves in OUT/edge/edge-profile); ONLY_BRING=1: only that.
 set -euo pipefail
 rel="$(realpath "$1")" next="${2:+$(realpath "$2")}"
 src="$(cd "$(dirname "$0")/../.." && pwd)"

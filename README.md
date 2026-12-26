@@ -6,15 +6,15 @@ taken out, and adds DadsFam's look, plain words, start page, side rail and a Shi
 **Free and open source.** DadsFam's parts are under the Mozilla Public License 2.0. The engine, uBlock Origin and
 the block lists keep their own licences (see `NOTICE.txt`).
 
-Version 1.1.0, for Fedora, Arch and Windows 10 and 11 (64-bit).
+Version 1.1.1, for Fedora, Arch and Windows 10 and 11 (64-bit).
 
 ## Installing
 
 | Computer | File | How |
 |---|---|---|
-| Fedora | `dadsfam-meerkat-1.1.0-1.x86_64.rpm` | `sudo dnf install ./dadsfam-meerkat-1.1.0-1.x86_64.rpm` |
-| Arch | `dadsfam-meerkat-1.1.0-1-x86_64.pkg.tar.zst` | `sudo pacman -U dadsfam-meerkat-1.1.0-1-x86_64.pkg.tar.zst` |
-| Windows 10 and 11 | `DadsFam-Meerkat-Setup-1.1.0.exe` | open it. It installs for you only, without asking for an administrator |
+| Fedora | `dadsfam-meerkat-1.1.1-1.x86_64.rpm` | `sudo dnf install ./dadsfam-meerkat-1.1.1-1.x86_64.rpm` |
+| Arch | `dadsfam-meerkat-1.1.1-1-x86_64.pkg.tar.zst` | `sudo pacman -U dadsfam-meerkat-1.1.1-1-x86_64.pkg.tar.zst` |
+| Windows 10 and 11 | `DadsFam-Meerkat-Setup-1.1.1.exe` | open it. It installs for you only, without asking for an administrator |
 
 `SHA256SUMS` lists every file's checksum. `SHA256SUMS.sig` is DadsFam Meerkat's signature on that list.
 
@@ -52,10 +52,13 @@ doesn't yet hold them back on a metered connection (a phone's hotspot, for examp
 - **DadsFam's look**, in light and dark: the navy window frame and address bar, blue-to-violet buttons, rounded cards.
   The engine's own pages have it too: settings, history, bookmarks, downloads, passwords, extensions, the side panel,
   print preview and the error pages.
-- **Your things from DadsFam Browser.** If DadsFam Browser is on the same computer, the start page offers to bring
+- **Your things from DadsFam Browser or Microsoft Edge.** If one of them is on the same computer, the start page offers to bring
   your bookmarks, history and saved passwords over; "Safety settings" has the same button. It shows what it found,
   you choose, Meerkat closes for a moment and opens again with your tabs, and then says what came over.
-  - DadsFam Browser's own data is only read, never changed.
+  - The other browser's own data is only read, never changed.
+  - On Windows, Edge lets no other program read its passwords. Meerkat leaves that protection alone, and shows how to
+    take them out with Edge's own export. Favourites and history come over by themselves.
+  - On Linux, Edge's passwords need its key in your open keyring (GNOME and others with the Secret Service).
   - Passwords go straight into the engine's own password store. No file with readable passwords is made.
   - If DadsFam Browser has a primary password, it is asked for once and not kept.
   - What is in Meerkat already stays as it is, and doing it twice adds nothing twice.
@@ -266,7 +269,7 @@ the container as root (`podman exec -u root`): `tools/build.py` makes a `root` f
   ungoogled-chromium and DadsFam Browser.
 - `tests/cold-start.sh OUT SECONDS BROWSER` records every name a new profile contacts on its own.
 - `python3 -I tests/pages.py` takes pictures of the engine's own pages in light and dark.
-- `tests/bringover/` makes DadsFam Browser profiles of a made-up person (`make_old.py`), and brings their things over in
+- `tests/bringover/` makes DadsFam Browser and Microsoft Edge profiles of a made-up person (`make_old.py`, `edge_side.py`), and brings their things over in
   a throwaway container, from the start page's button to what is in Meerkat afterwards (`run.sh`).
 - `tests/start-time.py LAUNCHER` measures the time from the start to the drawn start page, with throwaway profiles.
 - `tests/userfilters-run.sh OUT` checks that a person's own lists and filters in uBlock Origin are kept and used.

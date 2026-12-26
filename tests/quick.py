@@ -27,7 +27,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(ROOT, "app"))
 
 from dadsfam_meerkat import brand, crx3, ed25519, engine, layer, layerupdate, net, sigfile, stoplist, ublock, util, winpolicy  # noqa: E402
-from dadsfam_meerkat import bringover, graphics, olddata, pages, update  # noqa: E402
+from dadsfam_meerkat import bringover, edgedata, graphics, olddata, pages, update  # noqa: E402
 import array  # noqa: E402
 import socket  # noqa: E402
 import sqlite3  # noqa: E402
@@ -1084,27 +1084,61 @@ def history_goes_in_whole_or_not_at_all():
 
 
 @test
+def edges_ciphers_match_published_values():
+    zero, iv = bytes(32), bytes(12)                   # the GCM paper's test cases 13, 14 and 15
+    assert edgedata.aes_gcm_decrypt(zero, iv, bytes.fromhex("530f8afbc74536b9a963b4f1c4cb738b")) == b""
+    good = bytes.fromhex("cea7403d4d606b6e074ec5d3baf39d18d0d1c8a799996bf0265b98b5d48ab919")
+    assert edgedata.aes_gcm_decrypt(zero, iv, good) == bytes(16)
+    long = bytes.fromhex("522dc1f099567d07f47f37a32a84427d643a8cdcbfe5c0c97598a2bd2555d1aa8cb08e48590dbb3da7b08b1056828838"
+                         "c5f61e6393ba7a0abcc9f662898015adb094dac5d93471bdec1a502270e3cc6c")
+    plain = edgedata.aes_gcm_decrypt(bytes.fromhex("feffe9928665731c6d6a8f9467308308" * 2), bytes.fromhex("cafebabefacedbaddecaf888"), long)
+    assert plain.startswith(bytes.fromhex("d9313225f88406e5a55909c5aff5269a")) and len(plain) == 64
+    for bad in (good[:-1] + b"x", b"x" + good[1:], good[:9]):
+        try:
+            edgedata.aes_gcm_decrypt(zero, iv, bad)
+        except ValueError:
+            continue
+        raise AssertionError("changed data was accepted")
+
+
+@test
 def helper_answers_only_what_it_knows():
     with tempfile.TemporaryDirectory() as tmp:
-        keep, os.environ["XDG_DATA_HOME"] = os.environ.get("XDG_DATA_HOME"), tmp
+        names = ("XDG_DATA_HOME", "XDG_CONFIG_HOME", "HOME", "LOCALAPPDATA")
+        kept = {k: os.environ.get(k) for k in names}
+        os.environ.update({k: tmp for k in names})
         try:
             started = []
             places = types.SimpleNamespace(data=tmp)
 
             def say(message):
                 return bringover.answer(message, places, lambda p, choice: started.append(choice))
-            assert say({"what": "peek"}) == {"ok": True, "found": False, "last": None}
-            assert say({"what": "look"})["found"] is False
-            for bad in ({}, {"what": "run"}, {"what": "start"}, {"what": "start", "bookmarks": True, "primary": ["x"]}):
+            assert say({"what": "peek"}) == {"ok": True, "sources": [], "last": None}
+            assert say({"what": "list"}) == {"ok": True, "sources": [], "last": None}
+            assert say({"what": "look", "source": "dadsfam"})["ok"] is False
+            old = os.path.dirname(olddata.default_profile()) + "/profile"
+            os.makedirs(old, exist_ok=True)
+            open(os.path.join(old, "places.sqlite"), "w").close()
+            for name in ("Default", "Profile 2", "System Profile"):
+                folder = os.path.join(tmp, "microsoft-edge", name)
+                os.makedirs(folder)
+                with open(os.path.join(folder, "Bookmarks"), "w") as f:
+                    json.dump({"roots": {"bookmark_bar": {"children": [{"type": "url", "name": "A", "url": "https://a.example/"},
+                                                                       {"type": "url", "name": "B", "url": "edge://settings"}]}}}, f)
+            assert say({"what": "peek"})["sources"] == ["dadsfam", "edge", "edge"]
+            listed = say({"what": "list"})["sources"]
+            assert [(x["browser"], x["profile"]) for x in listed] == [("DadsFam Browser", ""), ("Microsoft Edge", "Default"), ("Microsoft Edge", "Profile 2")]
+            assert say({"what": "look", "source": listed[1]["id"]})["bookmarks"] == 1
+            assert say({"what": "look", "source": os.path.join(tmp, "microsoft-edge", "Default")})["ok"] is False      # an id, never a folder
+            for bad in ({}, {"what": "run"}, {"what": "start"}, {"what": "start", "bookmarks": True}, {"what": "start", "source": "dadsfam"},
+                        {"what": "start", "source": "dadsfam", "bookmarks": True, "primary": ["x"]}):
                 assert say(bad)["ok"] is False, bad
             assert not started
-            assert say({"what": "start", "bookmarks": True, "other": "x"}) == {"ok": True}
-            assert started == [{"bookmarks": True, "history": False, "passwords": False, "primary": ""}]
+            assert say({"what": "start", "source": "dadsfam", "bookmarks": True, "other": "x"}) == {"ok": True}
+            assert started == [{"bookmarks": True, "history": False, "passwords": False, "source": "dadsfam", "primary": ""}]
         finally:
-            if keep is None:
-                del os.environ["XDG_DATA_HOME"]
-            else:
-                os.environ["XDG_DATA_HOME"] = keep
+            for k, v in kept.items():
+                os.environ.pop(k, None) if v is None else os.environ.update({k: v})
     for raw in (b"", b"\1\0", struct.pack("=I", 1 << 20) + b"{}", struct.pack("=I", 2) + b"[]"):
         assert bringover._read_message(io.BytesIO(raw)) is None
     assert bringover._read_message(io.BytesIO(struct.pack("=I", 2) + b"{}")) == {}

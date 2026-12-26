@@ -4,10 +4,15 @@
 """Bringing things over from DadsFam Browser, as a person does it: the installed package, its start page, the import page
 and its buttons, on a private screen, with the made-up profiles of make_old.py (inside a throwaway container; see run.sh).
 
-    run.py plain|open|primary|none      which old profile the made-up person has ("plain" with a GNOME keyring,
+    run.py plain|open|primary|none|edge|portal|both|nokey      which old profile the made-up person has ("plain" with a GNOME keyring,
                                         "open" in dark)
 
-/old has the profiles, /rel the package, /engine an unpacked engine, /out takes pictures and results.json."""
+edge:  only a Microsoft Edge (as a Flatpak keeps it), its passwords locked with the keyring's key
+portal: the same, with a key from the desktop's secret portal, which a Flatpak can have
+both:  DadsFam Browser and Edge, no keyring, in dark
+nokey: an Edge whose key isn't in the keyring any more: its passwords can't come over, the page says how to take them out
+
+/old has the profiles, /edge the real Edge, /rel the package, /engine an unpacked engine, /out takes pictures and results.json."""
 import hashlib
 import json
 import os
@@ -24,6 +29,7 @@ import urllib.request
 sys.dont_write_bytecode = True
 sys.path[:0] = ["/src/tests", "/src/tests/bringover"]
 import cdp  # noqa: E402
+import edge_side  # noqa: E402
 import make_old  # noqa: E402
 from want import ADD, BAR, HISTORY_ROWS, KEYS, MINE, OTHER, TREE, sums  # noqa: E402
 
@@ -31,6 +37,8 @@ KIND = sys.argv[1]
 HOME = "/home/person"
 DATA, PROFILE = f"{HOME}/.local/share/dadsfam-meerkat", f"{HOME}/.config/dadsfam-meerkat"
 OLD = f"{HOME}/.local/share/dadsfam-browser/profile"
+EDGE = f"{HOME}/.var/app/com.microsoft.Edge/config/microsoft-edge" if KIND in ("edge", "portal") else f"{HOME}/.config/made-up/microsoft-edge"
+KEYRING, DARK, EDGY = KIND in ("plain", "edge", "portal", "nokey"), KIND in ("open", "both"), KIND in ("edge", "portal", "both", "nokey")
 OUT, PORT, DISPLAY, RUN = "/out", 9222, ":77", "/tmp/run-person"
 results = []
 
@@ -49,13 +57,13 @@ def session():
     os.makedirs(RUN, mode=0o700, exist_ok=True)
     shutil.chown(RUN, "person", "person")
     env = {"HOME": HOME, "USER": "person", "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "XDG_RUNTIME_DIR": RUN, "DISPLAY": DISPLAY,
-           "XDG_CURRENT_DESKTOP": "GNOME" if KIND == "plain" else "X-Test", "DADSFAM_MEERKAT_NO_WATCH": "1"}
+           "XDG_CURRENT_DESKTOP": "GNOME" if KEYRING else "X-Test", "DADSFAM_MEERKAT_NO_WATCH": "1"}
     quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
     subprocess.Popen(["runuser", "-u", "person", "--", "Xvfb", DISPLAY, "-screen", "0", "1280x900x24", "-nolisten", "tcp"], **quiet)
     r = person(["env", "-i", *(f"{k}={v}" for k, v in env.items()), "dbus-daemon", "--session", "--fork", "--print-address"])
     env["DBUS_SESSION_BUS_ADDRESS"] = r.stdout.strip()
     whole = ["env", "-i", *(f"{k}={v}" for k, v in env.items())]
-    if KIND == "plain":
+    if KEYRING:
         p = subprocess.run(["runuser", "-u", "person", "--", *whole, "gnome-keyring-daemon", "--unlock", "--components=secrets",
                             "--daemonize"], input=b"made-up-login", **quiet)
         record("the test session has a keyring", p.returncode == 0)
@@ -97,7 +105,7 @@ def until(test, seconds=30, every=0.3):
 
 def start(env):
     subprocess.Popen(["runuser", "-u", "person", "--", *env, "/usr/bin/dadsfam-meerkat", f"--remote-debugging-port={PORT}",
-                      *(["--force-dark-mode"] if KIND == "open" else [])],
+                      *(["--force-dark-mode"] if DARK else [])],
                      stdout=open(f"{OUT}/browser.log", "a"), stderr=subprocess.STDOUT, start_new_session=True)
     until(pages, 40, 0.2)
     time.sleep(2)
@@ -117,8 +125,8 @@ def js(match, code, wait=20):
         return f"{type(e).__name__}: {e}"
 
 
-def open_tab(url):
-    with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{PORT}/json/new?{url}", method="PUT"), timeout=10) as r:
+def open_tab(url, port=PORT):
+    with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}/json/new?{url}", method="PUT"), timeout=10) as r:
         r.read()
     time.sleep(1.5)
 
@@ -131,7 +139,7 @@ def picture(name):
 def readable_passwords():
     """Files of this person (or anybody's temporary ones) with a made-up password in them as text."""
     want = []
-    for p in [x[4] for x in make_old.LOGINS] + [make_old.PRIMARY]:
+    for p in [x[4] for x in make_old.LOGINS] + [make_old.PRIMARY] + [x[2] for x in edge_side.LOGINS]:
         want += [p.encode("utf-8"), p.encode("utf-16-le"), json.dumps(p)[1:-1].encode()]
     found = []
     for base in (HOME, "/tmp", "/var/tmp", "/run", "/dev/shm"):
@@ -179,9 +187,9 @@ def install():
     rpm = [n for n in os.listdir("/rel") if n.endswith(".rpm")][0]
     r = subprocess.run(["rpm", "-U", "--nosignature", "--nodeps", f"/rel/{rpm}"], capture_output=True, text=True)
     record("the package installs", r.returncode == 0, r.stderr[-300:])
-    if KIND != "none":
+    if KIND in ("plain", "open", "primary", "both"):
         os.makedirs(os.path.dirname(OLD))
-        shutil.copytree(f"/old/{KIND}", OLD, symlinks=True)
+        shutil.copytree(f"/old/{'open' if KIND == 'both' else KIND}", OLD, symlinks=True)
     subprocess.run(["chown", "-hR", "person:", HOME], check=True)
     r = person(["env", f"HOME={HOME}", "python3", "-I", "-B", "-c", READY])
     record("an engine is ready", r.stdout.strip() == "True", r.stdout[-200:] + r.stderr[-400:])
@@ -245,7 +253,7 @@ def after_checks(got, tabs):
     js("import.html", "document.getElementById('not-now')?.click()")
 
 
-def stored():
+def stored(extra=None):
     """The passwords themselves, to the letter. Without a keyring the engine on Linux locks them with a key that is the
     same everywhere ("v10"), so this test can open them; with a keyring ("v11") it can't, which is the point of it."""
     sys.path.insert(0, "/src/app")
@@ -256,14 +264,110 @@ def stored():
             for r, u, p in db.execute("SELECT signon_realm, username_value, password_value FROM logins")}
     db.close()
     want = {f"{o}/ {u}": p for o, _, r, u, p in make_old.LOGINS if r is None}
-    want["https://shop.example/ sam@family.example"] = MINE
+    want.update(extra or {"https://shop.example/ sam@family.example": MINE})
     record("every password is right to the letter, and Meerkat's own was kept", have == want,
            "" if have == want else {k: have.get(k) == want.get(k) for k in {**have, **want}})
+
+
+def forget_key(env):
+    """The keyring loses Edge's key: as when a profile came from another computer."""
+    person([*env, "python3", "-c", "import subprocess; subprocess.run(['secret-tool', 'clear', 'application', 'chromium'], check=True)"], check=True)
+
+
+def main_edge():
+    """Microsoft Edge: from the start page's card to what is in Meerkat afterwards."""
+    os.makedirs(EDGE)
+    subprocess.run(["chown", "-hR", "person:", HOME], check=True)
+    more = []
+    if KIND == "portal":
+        subprocess.Popen(["runuser", "-u", "person", "--", *ENV, "python3", "-B", "/src/tests/bringover/portal.py"])
+        time.sleep(1.5)
+        more = ["--enable-features=SecretPortalKeyProviderUseForEncryption"]
+    says = edge_side.fill(ENV, EDGE, open_tab, more)
+    record("the real Edge has made-up things", says == ["ok"] * 4, says)
+    record("Edge locked its passwords" + (" with the keyring's key" if KEYRING else ""), edge_side.locks(EDGE) == {b"v12" if KIND == "portal" else b"v11" if KEYRING else b"v10"}, edge_side.locks(EDGE))
+    if KIND == "edge":                              # for the Windows test too
+        shutil.copytree(EDGE, f"{OUT}/edge-profile", ignore=lambda d, names: [n for n in names if d.endswith("Default") and n not in ("Bookmarks", "History", "Login Data")
+                                                                              or not d.endswith("Default") and n not in ("Default", "Local State")])
+    if KIND == "nokey":
+        forget_key(ENV)
+    if "/made-up/" in EDGE:                         # Edge refuses a test's connection on its ordinary folder, so it moves there now
+        shutil.rmtree(f"{HOME}/.config/microsoft-edge", ignore_errors=True)      # (it makes an empty one there all the same)
+        os.rename(EDGE, f"{HOME}/.config/microsoft-edge")
+    folder = f"{HOME}/.config/microsoft-edge" if "/made-up/" in EDGE else EDGE
+    before = sums(folder)
+    start(ENV)
+    card = until(lambda: js("newtab", "document.getElementById('bring').hidden === false") is True, 8)
+    title = js("newtab", "document.getElementById('bring-title').textContent")
+    record("the start page offers it", card and title == f"You have {'DadsFam Browser and ' if KIND == 'both' else ''}Microsoft Edge on this computer", title)
+    picture("1-start")
+    open_tab("chrome://settings/")
+    js("chrome://settings", "location.href = 'chrome://settings/importData'")
+    record("the engine's own import page leads to Meerkat's", until(lambda: any(u.endswith("/import.html") for u in pages()), 10) and not any("importData" in u for u in pages()), pages())
+    if KIND == "both":
+        until(lambda: js("import.html", "document.getElementById('sources').hidden === false") is True)
+        names = js("import.html", "[...document.querySelectorAll('#source-list button')].map(b => b.textContent)")
+        record("both browsers are there to pick from, and nothing is picked yet",
+               names == ["DadsFam Browser", "Microsoft Edge"] and js("import.html", "document.getElementById('choose').hidden") is True, names)
+        picture("2a-pick")
+        js("import.html", "[...document.querySelectorAll('#source-list button')][1].click()")
+    until(lambda: js("import.html", "document.getElementById('choose').hidden === false") is True)
+    says = js("import.html", "['found-title','n-bookmarks','n-history','n-passwords'].map(i => document.getElementById(i).textContent)")
+    record("the page shows what Edge has", says == ["Found in Microsoft Edge", *edge_side.FOUND], says)
+    locked = js("import.html", "[document.getElementById('locked-row').hidden, document.getElementById('do-passwords').disabled]")
+    record("passwords: " + ("the page says how to take them out with Edge" if KIND == "nokey" else "can come over"), locked == ([False, True] if KIND == "nokey" else [True, False]), locked)
+    picture("2-found")
+    record("looking changed nothing in Edge's profile", sums(folder) == before)
+    js("import.html", "document.getElementById('go').click()", 5)
+    until(lambda: not browsers(), 20, 0.1)
+    got = import_done(None) or {}
+    time.sleep(4)
+    picture("4-done")
+    want = {"bookmarks": {"added": 4, "already": 0, "bad": 0}, "history": {"added": 3, "already": 0, "sites": 3},
+            **({} if KIND == "nokey" else {"passwords": {"added": 3, "already": 0, "windows": 0, "bad": 0}})}
+    record("everything came over, and Meerkat opened again", {k: v for k, v in got.items() if k not in ("time", "browser")} == want and got.get("browser") == "Microsoft Edge", got)
+    stop()                                          # the one the job opened takes no questions from a test
+    start(ENV)
+    title = js("import.html#done", "document.getElementById('result-title').textContent")
+    record("the page says from where", title == "Your things from Microsoft Edge are here", title)
+    record("one tab says what came over", sum("/import.html" in u for u in pages()) == 1, pages())
+    record("Edge's profile is byte for byte what it was", sums(folder) == before)
+    left = readable_passwords()
+    record("no password as readable text in any file", not left, left)
+    left = [n for d in (RUN, DATA) for n in os.listdir(d) if n.startswith(("dadsfam-meerkat-", ".tmp-"))]
+    record("no temporary folder left behind", not left, left)
+    open_tab("chrome://bookmarks/")
+    tree = js("chrome://bookmarks", TREE)
+    right = isinstance(tree, list) and tree[0][1] == edge_side.BAR and tree[1][1] == edge_side.OTHER
+    record("the bookmarks are right, in their folders and order", right, "" if right else tree)
+    open_tab("chrome://password-manager/passwords")
+    time.sleep(1)
+    have = {name for name, _ in js("chrome://password-manager", KEYS) or []}
+    record("the password page lists them", have == (set() if KIND == "nokey" else {f"{u} {n}" for u, n, _ in edge_side.LOGINS}), have)
+    js("import.html", "document.getElementById('other-ways').click()")
+    record("the engine's own import still opens from the page's button", until(lambda: any("importData" in u for u in pages()), 6) and not time.sleep(2) and any("importData" in u for u in pages()), pages())
+    picture("5-engine-import")
+    if KIND == "both":                              # the other one is still offered, and comes over too
+        js("import.html", "document.getElementById('once-more').click()")
+        until(lambda: js("import.html", "document.getElementById('sources').hidden === false") is True)
+        js("import.html", "[...document.querySelectorAll('#source-list button')][0].click()")
+        until(lambda: js("import.html", "document.getElementById('choose').hidden === false") is True)
+        js("import.html", "document.getElementById('go').click()", 5)
+        until(lambda: not browsers(), 20, 0.1)
+        more = import_done(got) or {}
+        record("DadsFam Browser afterwards: what Edge brought is kept", more.get("browser") == "DadsFam Browser" and "problem" not in more
+               and more.get("passwords") == {"added": 4, "already": 2, "windows": 1, "bad": 0}, more)
+    stop()
+    if KIND == "both":
+        stored({f"{u} {n}": p for u, n, p in edge_side.LOGINS})
 
 
 def main():
     global ENV
     install()
+    if EDGY:
+        ENV = session()
+        return main_edge()
     old = sums(OLD) if KIND != "none" else {}
     ENV = session()
     start(ENV)

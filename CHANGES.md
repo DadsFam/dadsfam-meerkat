@@ -1,5 +1,13 @@
 # What changed in DadsFam Meerkat
 
+## 1.1.1 (26 December 2026)
+
+- **Bring your things over from Microsoft Edge too**: favourites, history and, on Linux, saved passwords. With more than
+  one browser on the computer you pick which. On Windows, Edge lets no other program read its passwords: the page shows
+  how to take them out with Edge's own export.
+- "Import bookmarks and settings" in the engine's settings now opens DadsFam's import page, which knows DadsFam Browser
+  and Edge. The engine's own import (Firefox, or a file) is one button further.
+
 ## 1.1.0 (26 December 2026)
 
 **Bring your things over from DadsFam Browser.** One button on the start page (and in Safety settings) brings

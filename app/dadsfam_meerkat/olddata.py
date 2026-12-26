@@ -297,15 +297,13 @@ def _regular(path):
         return False
 
 
-class Old:
-    """An old profile, open for reading:  with Old(folder) as old: old.look()"""
+class Reader:
+    """A browser's data on this computer, open for reading and never written to:  with Old(folder) as old: old.look()"""
+    browser = ""
 
-    def __init__(self, folder=None):
-        self.folder = folder or default_profile()
+    def __init__(self, folder):
+        self.folder = folder
         self.tmp = None
-
-    def there(self):
-        return _regular(os.path.join(self.folder, "places.sqlite")) or _regular(os.path.join(self.folder, "logins.json"))
 
     def __enter__(self):
         return self
@@ -317,7 +315,7 @@ class Old:
 
     def _database(self, name):
         """A copy of one of its databases, open; None when it has none. The newest changes may still be in the "-wal"
-        file next to it. DadsFam Browser may write while this copies: then it is copied again."""
+        or "-journal" file next to it. The browser may write while this copies: then it is copied again."""
         source = os.path.join(self.folder, name)
         if not _regular(source):
             return None
@@ -326,7 +324,7 @@ class Old:
 
         def stamp():
             out = []
-            for end in ("", "-wal"):
+            for end in ("", "-wal", "-journal"):
                 try:
                     s = os.stat(source + end)
                     out.append((s.st_size, s.st_mtime_ns))
@@ -337,14 +335,15 @@ class Old:
         for _ in range(5):
             before = stamp()
             if before[0] and before[0][0] > MOST_FILE:
-                raise OldProblem("DadsFam Browser's data is too big to read.")
-            for end in ("-shm", "-wal", ""):
+                raise OldProblem(f"{self.browser}'s data is too big to read.")
+            for end in ("-shm", "-wal", "-journal", ""):
                 if os.path.exists(target + end):
                     os.unlink(target + end)
             try:
                 shutil.copyfile(source, target)
-                if before[1]:
-                    shutil.copyfile(source + "-wal", target + "-wal")
+                for end, had in zip(("-wal", "-journal"), before[1:]):
+                    if had:
+                        shutil.copyfile(source + end, target + end)
                 if stamp() != before:
                     continue
                 os.chmod(target, 0o600)
@@ -354,7 +353,24 @@ class Old:
                 db.close()
             except (OSError, sqlite3.Error) as e:
                 why = e
-        raise OldProblem("DadsFam Browser's data couldn't be read. Close DadsFam Browser and try again.") from why
+        raise OldProblem(f"{self.browser}'s data couldn't be read. Close {self.browser} and try again.") from why
+
+    @staticmethod
+    def count(tree):
+        def one(nodes):
+            return sum(one(n["children"]) if "children" in n else 1 for n in nodes)
+        return one(tree["bar"]) + one(tree["other"])
+
+
+class Old(Reader):
+    """A DadsFam Browser profile."""
+    browser = "DadsFam Browser"
+
+    def __init__(self, folder=None):
+        super().__init__(folder or default_profile())
+
+    def there(self):
+        return _regular(os.path.join(self.folder, "places.sqlite")) or _regular(os.path.join(self.folder, "logins.json"))
 
     def _logins(self):
         path = os.path.join(self.folder, "logins.json")
@@ -377,12 +393,6 @@ class Old:
                 primary = True
         return {"bookmarks": self.count(self.bookmarks()), "history": len({v[0] for v in self.history()}),
                 "passwords": len(logins), "primary": primary}
-
-    @staticmethod
-    def count(tree):
-        def one(nodes):
-            return sum(one(n["children"]) if "children" in n else 1 for n in nodes)
-        return one(tree["bar"]) + one(tree["other"])
 
     def bookmarks(self):
         """{"bar": [...], "other": [...]} of {"title", "url"} and {"title", "children"}. The bookmarks toolbar goes to the

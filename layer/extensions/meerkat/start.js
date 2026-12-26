@@ -187,20 +187,31 @@ $("open-rail").addEventListener("click", () => {
   if (windowId != null) chrome.sidePanel.open({ windowId }).catch(() => {});
 });
 
-/* ---- things to bring over from DadsFam Browser: offered until the person takes it or closes the card. The helper is
- *      asked only once (a quick "is there anything?"), so a new tab costs nothing ---- */
+/* ---- things to bring over from another browser: offered until the person takes it or closes the card. The helper is
+ *      asked only once for each version of Meerkat (a quick "is there anything?"), so a new tab costs nothing ---- */
+const NAMES = { dadsfam: "DadsFam Browser", edge: "Microsoft Edge" };
 async function bring() {
-  let { bringOver } = await chrome.storage.local.get("bringOver");
-  if (!bringOver) {
+  const version = chrome.runtime.getManifest().version;
+  let { bringOver, bringSeen, bringOffer, bringAsked } = await chrome.storage.local.get(["bringOver", "bringSeen", "bringOffer", "bringAsked"]);
+  // 1.1.0 knew DadsFam Browser only, and kept "no" or "done" for it
+  bringSeen ??= bringOver == "no" || bringOver == "done" ? ["dadsfam"] : [];
+  if (bringAsked != version) {
     const r = await helper({ what: "peek" });
     if (!r?.ok) return;
-    bringOver = r.last ? "done" : r.found ? "offer" : "nothing";
-    await chrome.storage.local.set({ bringOver });
+    const all = [...new Set(r.sources)];
+    if (r.last && !r.last.browser && !bringSeen.includes("dadsfam")) bringSeen.push("dadsfam");
+    bringOffer = all.filter(k => NAMES[k] && !bringSeen.includes(k));
+    await chrome.storage.local.set({ bringSeen, bringOffer, bringAsked: version });
   }
-  $("bring").hidden = bringOver != "offer";
+  $("bring").hidden = !bringOffer?.length;
+  if (bringOffer?.length) $("bring-title").textContent = `You have ${bringOffer.map(k => NAMES[k]).join(" and ")} on this computer`;
 }
 $("bring-go").addEventListener("click", () => { location.href = chrome.runtime.getURL("import.html"); });
-$("bring-no").addEventListener("click", () => { chrome.storage.local.set({ bringOver: "no" }); $("bring").hidden = true; });
+$("bring-no").addEventListener("click", async () => {
+  $("bring").hidden = true;
+  const { bringSeen = [], bringOffer = [] } = await chrome.storage.local.get(["bringSeen", "bringOffer"]);
+  chrome.storage.local.set({ bringSeen: [...new Set([...bringSeen, ...bringOffer])], bringOffer: [] });
+});
 bring();
 
 (async () => {

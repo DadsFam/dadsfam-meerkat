@@ -3,7 +3,7 @@ uBlock Origin 1.78.2, as shipped in DadsFam Meerkat
 
 This is uBlock Origin by Raymond Hill and contributors (https://github.com/gorhill/uBlock), licensed under the GNU
 General Public License version 3 (see LICENSE.txt in this folder). DadsFam changed it as follows, on 2026-12-26
-(DadsFam Meerkat 1.1.0):
+(DadsFam Meerkat 1.1.1):
 
 - manifest.json: the "update_url" line was removed (DadsFam Meerkat brings new versions itself) and a "key" line was
   added, holding uBlock Origin's own public key, so its ID stays the same when the browser loads it from this folder.

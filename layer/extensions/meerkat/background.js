@@ -518,6 +518,17 @@ chrome.tabs.onUpdated.addListener((tabId, info) => {
   if (info.url && MANAGEMENT.test(info.url)) chrome.tabs.update(tabId, { url: chrome.runtime.getURL("safety.html") }).catch(() => {});
 });
 
+/* ---------------------------------------------------------------- the engine's own import page */
+
+// It knows neither DadsFam Browser nor Microsoft Edge on Linux, so "Import bookmarks and settings" opens Meerkat's page.
+// That page has a button for the engine's own (Firefox, or a file), which then opens as it is.
+const ENGINE_IMPORT = /^chrome:\/\/settings\/importData\b/;
+chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
+  if (!info.url || !ENGINE_IMPORT.test(info.url) || tab.incognito) return;
+  const { engineImport = 0 } = await chrome.storage.session.get("engineImport");
+  if (Date.now() - engineImport > 30000) chrome.tabs.update(tabId, { url: chrome.runtime.getURL("import.html") }).catch(() => {});
+});
+
 chrome.commands.onCommand.addListener((command, tab) => {
   if (command === "open-rail" && tab) chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {});
 });

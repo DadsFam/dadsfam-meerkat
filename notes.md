@@ -350,9 +350,9 @@ anything was published, and nothing trusts it.
 has Chromium's CL 8847181 ("Support DRM format modifiers" with bit 31): start the engine without it on such a card, and
 look for crash dumps (`coredumpctl list chrome`). `tests/start-time.py` measures the start.
 
-## Bringing things over from DadsFam Browser
+## Bringing things over from another browser
 
-`bringover.py` (the helper and the job) and `olddata.py` (reads the old profile) say how it works. To know when changing it:
+`bringover.py` (the helper and the job) and `olddata.py` and `edgedata.py` (read the old profile) say how it works. To know when changing it:
 
 - The page may only talk to the helper through Chromium's native messaging. On Linux the starter puts the helper's
   record into the profile (`NativeMessagingHosts/`), on Windows the installer puts it under
@@ -363,6 +363,12 @@ look for crash dumps (`coredumpctl list chrome`). `tests/start-time.py` measures
 - History goes into the engine's database directly, in one step, and only if its tables are as expected.
 - Firefox changed the way a profile's key is made with a primary password (SHA-384 and 48 bytes of salt since NSS
   3.13x); both ways are read.
+- Microsoft Edge 159 on Linux uses Chromium's own keyring entry (`application: chromium`, seen with the real Edge in
+  `tests/bringover/edge_side.py`), so its "v11" passwords open with it. "v12" (the desktop's secret portal, for
+  Flatpaks) was tested with the real Edge and a stand-in portal; Edge 159 doesn't write it unless a switch asks for it. On Windows Edge's
+  passwords are bound to Edge; nothing here tries to get around that.
+- `chrome://settings/importData` leads to Meerkat's page (background.js), whose "Other ways to import" opens the
+  engine's own for Firefox and files.
 - The start page offers it once. "Not now" and the cross are remembered; Safety settings keeps the button.
 
 ## The look on the engine's own pages
