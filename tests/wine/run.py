@@ -691,8 +691,9 @@ def t_edge():
         got = jread(f"{DATA}/bring-over.json")
         if got != before and "/import.html#done" in sh("ps -eo args").stdout:
             break
+    # one of the four is in the same place in the DadsFam Browser profile that t_bring brought over just before
     record("Edge: favourites and history came over", got and got != before and got.get("browser") == "Microsoft Edge" and "passwords" not in got
-           and got.get("bookmarks") == {"added": 4, "already": 0, "bad": 0} and (got.get("history") or {}).get("added") == 3, got)
+           and got.get("bookmarks") == {"added": 3, "already": 1, "bad": 0} and (got.get("history") or {}).get("added") == 3, got)
     time.sleep(3)
     close_browser()
 
