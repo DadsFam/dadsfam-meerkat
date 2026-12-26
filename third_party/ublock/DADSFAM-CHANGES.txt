@@ -1,9 +1,9 @@
-uBlock Origin 1.78.0, as shipped in DadsFam Meerkat
+uBlock Origin 1.78.2, as shipped in DadsFam Meerkat
 =====================================================
 
 This is uBlock Origin by Raymond Hill and contributors (https://github.com/gorhill/uBlock), licensed under the GNU
-General Public License version 3 (see LICENSE.txt in this folder). DadsFam changed it as follows, on 2026-12-22
-(DadsFam Meerkat 1.0.0):
+General Public License version 3 (see LICENSE.txt in this folder). DadsFam changed it as follows, on 2026-12-26
+(DadsFam Meerkat 1.1.0):
 
 - manifest.json: the "update_url" line was removed (DadsFam Meerkat brings new versions itself) and a "key" line was
   added, holding uBlock Origin's own public key, so its ID stays the same when the browser loads it from this folder.
@@ -16,6 +16,11 @@ General Public License version 3 (see LICENSE.txt in this folder). DadsFam chang
   extension, because the browser switches off a folder-loaded extension that reloads itself.
 - js/dadsfam-bridge.js also says, when DadsFam Meerkat asks, whether uBlock Origin is ready to filter, so that a link
   from another program is opened only then.
+- assets/dadsfam/dadsfam-filters.txt: new, DadsFam's own small list (the rules that stop Google's sign-in pop-ups,
+  which would otherwise sign the person in to Google on any site). assets/assets.json names it ("dadsfam-0") as a list
+  read from this folder only, and js/assets.js keeps it in the list of lists uBlock Origin fetches from the web.
+- js/storage.js: when DadsFam's policy names the lists to switch on, the lists the person switched on themselves stay
+  on as well (stock uBlock Origin would switch them off again at each start).
 - assets/thirdparties/pgl.yoyo.org/: removed (Peter Lowe's list: its terms, the McRae General Public License, forbid
   any use that could make anybody money, which can't be passed on under the GPLv3).
 - assets/assets.json: the entry for plowe-0 (Peter Lowe's list) removed, so uBlock Origin doesn't offer it.

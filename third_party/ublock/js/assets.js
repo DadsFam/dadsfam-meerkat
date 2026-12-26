@@ -615,6 +615,8 @@ function updateAssetSourceRegistry(json, silent = false) {
     let newDict;
     try {
         newDict = JSON.parse(json);
+        // DadsFam Meerkat: DadsFam's own list, read from this folder only
+        newDict["dadsfam-0"] = {"content": "filters", "group": "default", "title": "DadsFam Meerkat \u2013 Google sign-in pop-ups", "contentURL": ["assets/dadsfam/dadsfam-filters.txt"]};
         // DadsFam Meerkat: lists whose terms DadsFam can't pass on stay out
         for ( const key of [ "plowe-0" ] ) { delete newDict[key]; }
         newDict['assets.json'].defaultListset =

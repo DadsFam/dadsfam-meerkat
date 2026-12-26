@@ -12,6 +12,8 @@
  *   "DadsFam Meerkat.exe" --make-default             Windows Settings at the place where the main browser is picked
  *   "DadsFam Meerkat.exe" --clear-jumplist           take away the engine's own jump list (the update watcher, when the
  *                                                    last window has closed)
+ *   "DadsFam Meerkat.exe" --bring-over               bring things over from DadsFam Browser (what was chosen comes on
+ *                                                    standard input, from bringover.py), then start the browser again
  *   "DadsFam Meerkat.exe" --version
  *
  * The engine is ungoogled-chromium, downloaded and checked for each person by the updater (the embedded Python in
@@ -250,7 +252,7 @@ static struct {
   HFONT big, normal, small_one;
   wchar_t text[400], detail[200], problem[800];
   double fraction;
-  int over, ok, prepare_only;
+  int over, ok, prepare_only, bring;
   HANDLE child;
 } ui;
 
@@ -287,7 +289,7 @@ static int json_text(const char *line, const char *key, wchar_t *out, int room) 
 }
 
 static DWORD WINAPI worker(void *unused) {
-  wchar_t *line = wfmt(L"\"%ls\" -I -B \"%ls\" first-run --pipe", at.python, at.runpy);
+  wchar_t *line = wfmt(L"\"%ls\" -I -B \"%ls\" %ls --pipe", at.python, at.runpy, ui.bring ? L"bring-over" : L"first-run");
   HANDLE out = NULL, p;
   char buf[4096], acc[8192];
   size_t used = 0;
@@ -378,7 +380,7 @@ static void paint(HDC to) {
     DrawIconEx(dc, (all.right - px(64)) / 2, px(26), logo, px(64), px(64), 0, NULL, DI_NORMAL);
     DestroyIcon(logo);
   }
-  words(dc, ui.big, ui.c.text, bad ? L"That didn\x2019t work yet" : L"Getting DadsFam Meerkat ready", px(20), px(102), all.right - px(40), px(32),
+  words(dc, ui.big, ui.c.text, ui.bring ? L"Bringing your things over" : bad ? L"That didn\x2019t work yet" : L"Getting DadsFam Meerkat ready", px(20), px(102), all.right - px(40), px(32),
         DT_CENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
   if (bad) {
     words(dc, ui.normal, ui.c.muted, problem[0] ? problem : L"Something went wrong. Please try again.", px(32), px(140),
@@ -397,7 +399,8 @@ static void paint(HDC to) {
     DeleteObject(t);
     DeleteObject(a);
     if (detail[0]) words(dc, ui.small_one, ui.c.muted, detail, px(48), px(200), all.right - px(96), px(20), DT_LEFT | DT_SINGLELINE);
-    words(dc, ui.small_one, ui.c.muted, L"The engine comes from ungoogled-chromium and is checked first.", px(20),
+    words(dc, ui.small_one, ui.c.muted, ui.bring ? L"Meerkat opens again by itself, with your tabs." :
+          L"The engine comes from ungoogled-chromium and is checked first.", px(20),
           px(250), all.right - px(40), px(20), DT_CENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
   }
   BitBlt(to, 0, 0, all.right, all.bottom, dc, 0, 0, SRCCOPY);
@@ -446,7 +449,7 @@ static LRESULT CALLBACK handle(HWND w, UINT m, WPARAM a, LPARAM b) {
   }
   case WM_OVER:
     ui.over = 1;
-    ui.ok = (int)a;
+    ui.ok = (int)a || ui.bring;                               /* the browser opens again whatever happened */
     if (ui.ok) { DestroyWindow(w); return 0; }
     SetWindowTextW(w, APP_NAME);
     ShowWindow(ui.again, SW_SHOW);
@@ -459,6 +462,7 @@ static LRESULT CALLBACK handle(HWND w, UINT m, WPARAM a, LPARAM b) {
     else if (LOWORD(a) == ID_CLOSE) DestroyWindow(w);
     return 0;
   case WM_CLOSE:
+    if (ui.bring && !ui.over) return 0;                           /* it always finishes: the profile is half-way */
     if (!ui.over && ui.child) TerminateProcess(ui.child, 1);      /* what was downloaded so far is kept for next time */
     DestroyWindow(w);
     return 0;
@@ -735,6 +739,14 @@ int WINAPI wWinMain(HINSTANCE us, HINSTANCE prev, PWSTR cmd, int show) {
     if (clear_jumplist()) note(L"the engine's jump list was taken away (Meerkat is closed)");
     CoUninitialize();
     return 0;
+  }
+  if (argc > 1 && !wcscmp(argv[1], L"--bring-over")) {
+    wchar_t *id = meerkat_id(), *again[2] = { argv[0], NULL };
+    ui.bring = 1;
+    prepare_with_window();
+    if (!(engine = current_engine()) || !id) return 1;
+    again[1] = wfmt(L"chrome-extension://%ls/import.html#done", id);
+    return start_browser(engine, 2, again) ? 0 : 1;
   }
   if (argc > 1 && !wcscmp(argv[1], L"--prepare")) return (ready_engine() || prepare_with_window()) ? 0 : 1;
   /* a waiting DadsFam update is installed quietly at a plain start; a start that brings a link or file (or asks for a

@@ -28,7 +28,7 @@ KILLED_WAIT = 5.0
 # folder that a link names. Temporary files start with ".tmp-"; engine.new folders and downloads end as below.
 OWN = {"engines", "exts", "downloads", "updates", "ublock", "engine", "ext", "engine.new", "ext.new", "current.txt",
        "state.json", "status.json", "update.log", "update.log.old", "update.lock", "watch.lock", "watch.pids",
-       "offer.lock", "github-cache.json", "stoplist.json", "stoplist.json.sig", "stoplist.json.tmp"}
+       "offer.lock", "bring-over.json", "bring-over.lock", "github-cache.json", "stoplist.json", "stoplist.json.sig", "stoplist.json.tmp"}
 # What says a folder holds a browser profile (bookmarks, passwords, settings): never removed
 PROFILE = ("Local State", "Default")
 

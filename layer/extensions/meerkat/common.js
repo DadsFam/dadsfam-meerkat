@@ -167,6 +167,11 @@ export function engineWarning(s, where = "page") {
   return "";
 }
 
+/** One question to Meerkat's helper on this computer (app/dadsfam_meerkat/bringover.py); null when it doesn't answer. */
+export async function helper(message) {
+  try { return await chrome.runtime.sendNativeMessage("za.co.dadsfam.meerkat", message); } catch (e) { return null; }
+}
+
 /** Why uBlock Origin isn't answering: "removed", "off" (switched off) or "stopped" (on, but not running). */
 export async function ublockGone() {
   const u = await chrome.management.get(UBO).catch(() => null);

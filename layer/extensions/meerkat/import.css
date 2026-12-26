@@ -1,0 +1,24 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/* The "Bring your things over" page, on top of the safety page's clothes. */
+main { width: min(760px, 100% - 48px); }
+label.words { cursor: pointer; }
+.tick { width: 24px; height: 24px; flex: none; margin: 0; cursor: pointer; }
+.tick:disabled { cursor: default; opacity: .4; }
+#primary-row { display: grid; gap: 6px; padding: 14px 0 4px; border-top: 1px solid var(--line); }
+#primary-row label { font-weight: 650; }
+#primary { width: min(360px, 100%); height: 44px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--page); color: inherit; font: inherit; }
+#primary:focus { outline: none; border-color: var(--accent); }
+#primary-words, .small { color: var(--muted); font-size: 14.5px; }
+.small { padding: 0 6px; }
+.heads-up { display: flex; gap: 12px; margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--sunk); font-size: 14.5px; }
+.heads-up .glyph { color: var(--accent); margin-top: 1px; }
+#wrong { color: var(--bad); font-weight: 600; margin-top: 10px; }
+#wrong:empty { display: none; }
+#result-note { color: var(--muted); font-size: 14.5px; margin-top: 8px; }
+#say .soft { margin-top: 12px; }
+#say.busy #say-words::before { content: ""; display: inline-block; width: 16px; height: 16px; margin-inline-end: 10px; vertical-align: -2px; border-radius: 50%;
+  border: 2.5px solid var(--track); border-top-color: var(--accent); animation: turn .8s linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { #say.busy #say-words::before { animation: none; } }

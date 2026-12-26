@@ -20,7 +20,7 @@ STAGE, OUT, VERSION = sys.argv[1:4]
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 NAME, NOW = "dadsfam-meerkat", int(os.environ.get("SOURCE_DATE_EPOCH", time.time()))
-DEPENDS = ["bash", "coreutils", "util-linux", "python", "polkit", "openssl", "ca-certificates", "hicolor-icon-theme",
+DEPENDS = ["bash", "coreutils", "util-linux", "python", "sqlite", "polkit", "openssl", "ca-certificates", "hicolor-icon-theme",
            "xdg-utils", "gtk3", "glib2", "nss", "nspr", "at-spi2-core", "dbus", "libcups", "expat", "libxcb",
            "libxkbcommon", "alsa-lib", "mesa", "libx11", "libxext", "libxcomposite", "libxdamage", "libxfixes",
            "libxrandr", "cairo", "pango", "systemd-libs",

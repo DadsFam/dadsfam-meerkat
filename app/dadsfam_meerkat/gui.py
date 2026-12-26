@@ -44,7 +44,10 @@ def _fraction(info):
 
 # Where the work stands, in words, and how far along the whole job is (the download is most of it)
 SHARE = {"waiting": (0, 0.01), "looking": (0.01, 0.03), "downloading": (0.03, 0.80), "unpacking": (0.80, 0.90),
-         "layering": (0.90, 0.95), "testing": (0.95, 0.99)}
+         "layering": (0.90, 0.95), "testing": (0.95, 0.99),
+         # bringing things over from DadsFam Browser (bringover.py)
+         "reading": (0.02, 0.05), "closing": (0.05, 0.15), "engine": (0.15, 0.35), "bookmarks": (0.35, 0.65),
+         "passwords": (0.65, 0.85), "history": (0.85, 0.95), "opening": (0.98, 1.0)}
 
 
 def overall(info):

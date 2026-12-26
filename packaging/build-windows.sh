@@ -45,6 +45,7 @@ x86_64-w64-mingw32-gcc -std=c11 -O2 -Wall -Wextra -Wno-unused-parameter -municod
 x86_64-w64-mingw32-strip "$w/stage/DadsFam Meerkat.exe"
 
 cp "$src/app/run.py" "$w/stage/app/"
+cp "$src/windows/bring-host.bat" "$w/stage/"
 cp -r "$src/app/dadsfam_meerkat" "$w/stage/app/"
 rm -rf "$w/stage/app/dadsfam_meerkat/__pycache__"
 cp -r "$work/layer" "$w/stage/layer"

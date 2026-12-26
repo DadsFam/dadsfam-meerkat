@@ -121,6 +121,8 @@ Section "DadsFam Meerkat"
   WriteRegStr HKCU "${CLIENT}\Capabilities\FileAssociations" ".html" "${PROGID}"
   WriteRegStr HKCU "${CLIENT}\Capabilities\FileAssociations" ".xhtml" "${PROGID}"
   WriteRegStr HKCU "Software\RegisteredApplications" "${APP}" "${CLIENT}\Capabilities"
+  ; the helper that brings things over from DadsFam Browser: only Meerkat's own extension may talk to it
+  WriteRegStr HKCU "Software\Chromium\NativeMessagingHosts\za.co.dadsfam.meerkat" "" "$INSTDIR\layer\bring-host-windows.json"
   WriteRegStr HKCU "Software\Classes\.htm\OpenWithProgids" "${PROGID}" ""
   WriteRegStr HKCU "Software\Classes\.html\OpenWithProgids" "${PROGID}" ""
 
@@ -157,6 +159,9 @@ Section "Uninstall"
     Pop $0
   ${EndIf}
   DeleteRegKey HKCU "Software\DadsFam\Meerkat"
+  DeleteRegKey HKCU "Software\Chromium\NativeMessagingHosts\za.co.dadsfam.meerkat"
+  DeleteRegKey /ifempty HKCU "Software\Chromium\NativeMessagingHosts"
+  DeleteRegKey /ifempty HKCU "Software\Chromium"
   DeleteRegKey /ifempty HKCU "Software\DadsFam"
   DeleteRegKey HKCU "${UNINST}"
   DeleteRegKey HKCU "${CLIENT}"

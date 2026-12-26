@@ -11,6 +11,9 @@
                            new engine that closes straight after starting
     install-update         Linux: install the DadsFam update that is ready (the system's password window);
                            Windows: check it once more and print the installer's path (UTF-8) for the starter
+    bring-host             Meerkat's "Bring your things over" page asks this one thing (native messaging)
+    bring-over [--pipe]    brings bookmarks, history and passwords over from DadsFam Browser (bringover.py); what was
+                           chosen comes on standard input
     status                 how things stand, as status.json has it
     selftest               the start test, on the engine in use
     apply-policies         Windows: DadsFam's policies into the registry
@@ -259,6 +262,12 @@ def main(argv):
     cmd, rest = argv[0], argv[1:]
     if cmd == "first-run":
         return first_run("--pipe" in rest)
+    if cmd == "bring-host":
+        from . import bringover
+        return bringover.host()
+    if cmd == "bring-over":
+        from . import bringover
+        return bringover.command("--pipe" in rest)
     if cmd == "check":
         return check("--force" in rest)
     if cmd == "watch" and len(rest) == 1 and rest[0].isdigit():

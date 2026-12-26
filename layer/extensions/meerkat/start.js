@@ -4,7 +4,7 @@
 /* The start page. Your sites are kept in this browser only (chrome.storage.local); their pictures are the ones the
  * browser already has from earlier visits, so nothing is fetched to draw them. */
 
-import { dayKey, engineStatus, engineWarning, make, number, total, ublockRunning } from "./common.js";
+import { dayKey, engineStatus, engineWarning, helper, make, number, total, ublockRunning } from "./common.js";
 
 const $ = id => document.getElementById(id);
 const FIRST = [
@@ -186,6 +186,22 @@ $("open-rail").addEventListener("click", () => {
   // called straight from the click: the browser only opens the rail for something the person did
   if (windowId != null) chrome.sidePanel.open({ windowId }).catch(() => {});
 });
+
+/* ---- things to bring over from DadsFam Browser: offered until the person takes it or closes the card. The helper is
+ *      asked only once (a quick "is there anything?"), so a new tab costs nothing ---- */
+async function bring() {
+  let { bringOver } = await chrome.storage.local.get("bringOver");
+  if (!bringOver) {
+    const r = await helper({ what: "peek" });
+    if (!r?.ok) return;
+    bringOver = r.last ? "done" : r.found ? "offer" : "nothing";
+    await chrome.storage.local.set({ bringOver });
+  }
+  $("bring").hidden = bringOver != "offer";
+}
+$("bring-go").addEventListener("click", () => { location.href = chrome.runtime.getURL("import.html"); });
+$("bring-no").addEventListener("click", () => { chrome.storage.local.set({ bringOver: "no" }); $("bring").hidden = true; });
+bring();
 
 (async () => {
   const v = await chrome.storage.local.get(["tiles", "days"]);

@@ -183,6 +183,11 @@ def make_layer(out, ubo_crx, keys=None, ext_version=None, date=None, engine=None
         ids = {"version": ext_version, "date": date, "meerkat": meerkat_id, "look": look_id, "ublock": UBO_ID,
                "ublock_version": ubo_version}
         write(os.path.join(out, "ids.json"), json.dumps(ids, indent=1) + "\n")
+        # who may talk to the helper that brings things over from DadsFam Browser: Meerkat's own extension only
+        for system, path in (("linux", "/usr/libexec/dadsfam-meerkat/bring-host"), ("windows", "..\\bring-host.bat")):
+            write(os.path.join(out, f"bring-host-{system}.json"), json.dumps(
+                {"name": "za.co.dadsfam.meerkat", "description": "Brings your things over from DadsFam Browser", "path": path,
+                 "type": "stdio", "allowed_origins": [f"chrome-extension://{meerkat_id}/"]}, indent=1) + "\n")
         say(f"layer {ext_version} made, with uBlock Origin {ubo_version}")
         return ids
     finally:

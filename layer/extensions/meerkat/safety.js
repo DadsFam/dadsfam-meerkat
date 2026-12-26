@@ -75,6 +75,7 @@ async function updates() {
 
 const tab = url => chrome.tabs.create({ url });
 $("open-settings").addEventListener("click", () => tab("chrome://settings/"));
+$("open-import").addEventListener("click", () => { location.href = "import.html"; });
 $("open-search").addEventListener("click", () => tab("chrome://settings/search"));
 $("open-extensions").addEventListener("click", () => tab("chrome://extensions/"));
 $("open-ublock").addEventListener("click", () => tab(`chrome-extension://${UBO}/dashboard.html`));

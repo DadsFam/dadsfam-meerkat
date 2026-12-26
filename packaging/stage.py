@@ -10,6 +10,7 @@ LAYER is the folder tools/build.py --layer-only made (OUT/layer). STAGE must not
   /usr/bin/dadsfam-meerkat                       the starter
   /usr/lib/dadsfam-meerkat/                      the updater (app/), the layer, VERSION, the release key's public half
   /usr/libexec/dadsfam-meerkat/install-update    installs a checked DadsFam update (pkexec, polkit rule below)
+  /usr/libexec/dadsfam-meerkat/bring-host        brings things over from DadsFam Browser, for Meerkat's own page
   /usr/libexec/dadsfam-meerkat/remove-user-data  removes people's downloaded engines when the package is removed
   /etc/dadsfam-meerkat/{managed,recommended}/    DadsFam's policies, read by Meerkat's engines only
   /usr/share/applications, icons, metainfo, polkit-1/actions, licenses
@@ -62,7 +63,7 @@ def main(argv):
     for name, text in (("VERSION", version), ("PACKAGE", kind)):
         with open(os.path.join(lib, name), "w", encoding="ascii") as f:
             f.write(text + "\n")
-    for helper in ("install-update", "remove-user-data"):
+    for helper in ("install-update", "remove-user-data", "bring-host"):
         put(os.path.join(ROOT, "linux", helper), os.path.join(stage, "usr/libexec/dadsfam-meerkat", helper), 0o755)
     put(os.path.join(ROOT, "linux/dadsfam-meerkat.desktop"), os.path.join(stage, "usr/share/applications/dadsfam-meerkat.desktop"))
     put(os.path.join(ROOT, "linux/za.co.dadsfam.meerkat.metainfo.xml"), os.path.join(stage, "usr/share/metainfo/za.co.dadsfam.meerkat.metainfo.xml"))

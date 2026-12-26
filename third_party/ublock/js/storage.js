@@ -1405,7 +1405,13 @@ onBroadcast(msg => {
             bin.importedLists = importedLists;
             bin.externalLists = importedLists.join('\n');
         }
-        bin.selectedFilterLists = toOverwrite.filterLists;
+        // DadsFam Meerkat: DadsFam's lists are switched on at every start, and the lists the person switched on
+        // themselves stay on as well
+        const ownLists = (await vAPI.storage.get('selectedFilterLists') || {}).selectedFilterLists;
+        bin.selectedFilterLists = Array.from(new Set([
+            ...toOverwrite.filterLists,
+            ...(Array.isArray(ownLists) ? ownLists : []),
+        ])).filter(key => typeof key === 'string' && [ "plowe-0" ].includes(key) === false);
         binNotEmpty = true;
     } else if ( Array.isArray(data.selectedFilterLists) ) {
         bin.selectedFilterLists = data.selectedFilterLists;

@@ -1,0 +1,7 @@
+! Title: DadsFam Meerkat – Google sign-in pop-ups
+! Description: Stops Google's "Sign in with Google" pop-ups, which would otherwise sign you in to Google on any site
+!   you visit. DadsFam Meerkat's own list, read from uBlock Origin's folder and never fetched from the web.
+! License: https://mozilla.org/MPL/2.0/
+||accounts.google.com/gsi/iframe/select$subdocument
+##div#credential_picker_container
+##iframe[src*="accounts.google.com/gsi/iframe/select"]

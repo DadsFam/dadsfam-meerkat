@@ -9,7 +9,7 @@
   "incognito": "spanning",
   "icons": { "16": "img/meerkat-16.png", "32": "img/meerkat-32.png", "48": "img/meerkat-48.png", "128": "img/meerkat-128.png" },
   "permissions": ["storage", "webRequest", "webNavigation", "tabs", "sidePanel", "favicon",
-    "management"],
+    "management", "nativeMessaging"],
   "host_permissions": ["<all_urls>"],
   "background": { "service_worker": "background.js", "type": "module" },
   "action": {

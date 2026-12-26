@@ -44,6 +44,14 @@ if [ ! -e "$PROFILE/Default/Preferences" ]; then
   (umask 077; mkdir -p "$PROFILE/Default") && cp "$LIB/layer/first-preferences.json" "$PROFILE/Default/Preferences"
 fi
 
+# Meerkat's "Bring your things over" page may ask one helper for what DadsFam Browser has (bringover.py). The engine
+# looks for that permission in the profile; it names Meerkat's own extension only.
+hosts="$PROFILE/NativeMessagingHosts/za.co.dadsfam.meerkat.json"
+if [ "$PROFILE" = "${XDG_CONFIG_HOME:-$HOME/.config}/dadsfam-meerkat" ] &&
+  ! cmp -s "$LIB/layer/bring-host-linux.json" "$hosts"; then
+  (umask 077; mkdir -p "${hosts%/*}" && cp "$LIB/layer/bring-host-linux.json" "$hosts") 2>/dev/null
+fi
+
 # Links from other programs, and addresses given here, open through Meerkat's hold page, which asks for them only once
 # uBlock Origin is ready to filter: a page that loaded before that would be loaded a second time, and a one-time link
 # (a sign-in or confirmation link) would be used up by the first load. Private windows open them as they are.
@@ -64,7 +72,10 @@ done
 # (14 seconds), so Mesa is asked for plain buffers. See app/dadsfam_meerkat/graphics.py; other computers skip this.
 if [ -n "${WAYLAND_DISPLAY:-}" ] && grep -qsx 0x1002 /sys/class/drm/renderD*/device/vendor; then
   plain=$(python3 -I "$LIB/app/dadsfam_meerkat/graphics.py" 2>/dev/null)
-  [ "$plain" != notiling ] || export AMD_DEBUG="${AMD_DEBUG:+$AMD_DEBUG,}notiling"
+  case ",${AMD_DEBUG:-}," in
+    *,notiling,*) ;;
+    *) [ "$plain" != notiling ] || export AMD_DEBUG="${AMD_DEBUG:+$AMD_DEBUG,}notiling" ;;
+  esac
 fi
 
 # Our desktop file (the window's name on Wayland and X11 is the same), and the way back in when the browser restarts.

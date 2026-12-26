@@ -949,5 +949,13 @@
 		"lang": "vi",
 		"contentURL": "https://raw.githubusercontent.com/abpvn/abpvn/master/filter/abpvn_ublock.txt",
 		"supportURL": "https://abpvn.com/"
+	},
+	"dadsfam-0": {
+		"content": "filters",
+		"group": "default",
+		"title": "DadsFam Meerkat – Google sign-in pop-ups",
+		"contentURL": [
+			"assets/dadsfam/dadsfam-filters.txt"
+		]
 	}
 }
