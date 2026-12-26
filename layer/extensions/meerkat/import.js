@@ -91,6 +91,7 @@ $("choose").addEventListener("submit", async ev => {
     $("choose").hidden = true;
     say("Meerkat closes now, and opens again by itself in a moment…", true);
     chrome.storage.local.set({ bringOver: "done" });
+    history.replaceState(null, "", "#away");       // this tab comes back too: it then makes room for the one with #done
     // still here after a while: it couldn't close (the helper wrote down why)
     setTimeout(async () => { const p = await helper({ what: "peek" }); busy = false; say(""); if (p?.last) show(p.last); else look(); }, 60000);
     return;
@@ -110,7 +111,21 @@ $("not-now").addEventListener("click", async () => {
 $("see-bookmarks").addEventListener("click", () => chrome.tabs.create({ url: "chrome://bookmarks/" }));
 $("see-passwords").addEventListener("click", () => chrome.tabs.create({ url: "chrome://password-manager/passwords" }));
 
+/** After the restart: true when another tab says what came over, so this one isn't needed. */
+async function elsewhere() {
+  for (let i = 0; i < 20; i++) {
+    const tabs = await chrome.runtime.getContexts({ contextTypes: ["TAB"] });
+    if (tabs.some(c => c.documentUrl?.endsWith("/import.html#done"))) return true;
+    await new Promise(r => setTimeout(r, 500));
+  }
+  return false;
+}
+
 (async () => {
+  if (location.hash == "#away") {
+    if (await elsewhere()) return chrome.tabs.remove((await chrome.tabs.getCurrent()).id);
+    history.replaceState(null, "", location.pathname);
+  }
   if (location.hash == "#done") {
     const r = await helper({ what: "peek" });
     if (r?.last) { say(""); return show(r.last); }

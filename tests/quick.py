@@ -27,7 +27,12 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(ROOT, "app"))
 
 from dadsfam_meerkat import brand, crx3, ed25519, engine, layer, layerupdate, net, sigfile, stoplist, ublock, util, winpolicy  # noqa: E402
-from dadsfam_meerkat import update  # noqa: E402
+from dadsfam_meerkat import bringover, graphics, olddata, pages, update  # noqa: E402
+import array  # noqa: E402
+import socket  # noqa: E402
+import sqlite3  # noqa: E402
+import struct  # noqa: E402
+import threading  # noqa: E402
 import types  # noqa: E402
 
 TESTS = []
@@ -958,6 +963,148 @@ def scam_only_from_scam_lists():
     assert scam == ["scam", True], scam
     shared = [c[1] for c, g in zip(cases[5:], got[5:]) if g[0] == "scam"]
     assert not shared, f"called scam sites: {shared}"
+
+
+# ------------------------------------------------------------------------------------------------ the quick start on AMD
+
+@test
+def older_amd_cards_get_plain_buffers():
+    trips = graphics.trips_engine
+    assert trips(0x2000001D0D80400) and not trips(0) and not trips(0x00FFFFFFFFFFFFFF)
+    assert not trips(0x2000001D0D80400 & ~0x80000000)                # bit 31 not set
+    assert not trips(0x2000001D0D80404) and not trips(0x1000001D0D80400)       # a newer card's, another maker's
+
+    def asked(rows):
+        """graphics.layouts against a made-up desktop that takes these layouts."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path, server = os.path.join(tmp, "wayland-9"), socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            server.bind(path)
+            server.listen(1)
+
+            def desktop():
+                s, _ = server.accept()
+                with s, tempfile.TemporaryFile() as table:
+                    s.recv(4096)
+                    kind = b"zwp_linux_dmabuf_v1\0"
+                    body = struct.pack("=II", 7, len(kind)) + kind + struct.pack("=I", 5)
+                    s.sendall(struct.pack("=II", 2, (8 + len(body)) << 16) + body + struct.pack("=III", 3, 12 << 16, 0))
+                    s.recv(4096)
+                    table.write(b"".join(struct.pack("=4sIQ", b"XR24", 0, m) for m in rows))
+                    table.flush()
+                    fds = array.array("i", [table.fileno()])
+                    s.sendmsg([struct.pack("=III", 5, 12 << 16 | 1, 16 * len(rows))], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, fds)])
+                    s.sendall(struct.pack("=II", 5, 8 << 16))
+            t = threading.Thread(target=desktop, daemon=True)
+            t.start()
+            try:
+                return graphics.layouts(path)
+            finally:
+                t.join(5)
+                server.close()
+    assert any(trips(m) for m in asked([0, 0x2000001D0D80400]))
+    assert not any(trips(m) for m in asked([0, 0x0200000018601B04]))
+    try:
+        graphics.layouts("/nowhere/wayland-0")
+        raise AssertionError("no desktop was no problem")
+    except OSError:
+        pass
+
+
+# ------------------------------------------------------------------------------------------------ bringing things over
+
+@test
+def old_password_ciphers():
+    key, iv = "603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4", bytes(range(16))      # NIST SP 800-38A
+    assert olddata.aes_cbc_decrypt(bytes.fromhex(key), iv, bytes.fromhex("f58c4c04d6e5f1ba779eabfb5f7bfbd6")).hex() \
+        == "6bc1bee22e409f96e93d7e117393172a"
+    # single DES's own test value, as triple DES with one key three times (NBS 500-20)
+    assert olddata.des3_cbc_decrypt(bytes.fromhex("0101010101010101") * 3, bytes(8), bytes.fromhex("95f8a5e5dd31d900")).hex() \
+        == "8000000000000000"
+    for data, size in ((b"", 16), (b"a" * 16, 16), (b"a" * 15 + b"\0", 16), (b"a" * 14 + b"\x01\x02", 16)):
+        try:
+            olddata._unpad(data, size)
+            raise AssertionError(f"bad padding taken: {data!r}")
+        except ValueError:                                           # OldProblem or a plain one: never half a password
+            pass
+        except olddata.OldProblem:
+            pass
+
+
+@test
+def history_goes_in_whole_or_not_at_all():
+    urls = "CREATE TABLE urls (id INTEGER PRIMARY KEY, url TEXT, title TEXT, visit_count INTEGER DEFAULT 0 NOT NULL, " \
+           "typed_count INTEGER DEFAULT 0 NOT NULL, last_visit_time INTEGER NOT NULL, hidden INTEGER DEFAULT 0 NOT NULL%s)"
+    visits = "CREATE TABLE visits (id INTEGER PRIMARY KEY, url INTEGER NOT NULL, visit_time INTEGER NOT NULL, from_visit INTEGER, " \
+             "transition INTEGER DEFAULT 0 NOT NULL, segment_id INTEGER, visit_duration INTEGER DEFAULT 0 NOT NULL)"
+    mine = [("https://a.example/", "A", 1700000000.5, olddata.TYPED), ("https://a.example/", "A", 1700000001.0, olddata.LINK),
+            ("https://b.example/", "", 1700000002.0, olddata.LINK)]
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, extra in (("good", ""), ("later", ", needed_later TEXT NOT NULL")):
+            path = os.path.join(tmp, name)
+            db = sqlite3.connect(path)
+            db.executescript(urls % extra + ";" + visits + ";CREATE TABLE visit_source (id INTEGER PRIMARY KEY, source INTEGER NOT NULL)")
+            if not extra:
+                db.execute("INSERT INTO urls (url, title, visit_count, last_visit_time) VALUES ('https://b.example/', 'My B', 1, 5)")
+            db.commit()
+            db.close()
+        good, later = os.path.join(tmp, "good"), os.path.join(tmp, "later")
+        assert bringover.add_history(good, mine) == {"added": 3, "already": 0, "sites": 1}
+        assert bringover.add_history(good, mine) == {"added": 0, "already": 3, "sites": 0}
+        db = sqlite3.connect(good)
+        assert db.execute("SELECT title, visit_count, typed_count FROM urls ORDER BY url").fetchall() == [("A", 2, 1), ("My B", 2, 0)]
+        assert db.execute("SELECT min(visit_time) FROM visits").fetchone()[0] == int((1700000000.5 + 11644473600) * 1e6)
+        db.close()
+        for path in (later, os.path.join(tmp, "none")):              # an engine that wants more than we know; no file yet
+            try:
+                bringover.add_history(path, mine)
+                raise AssertionError("history went into a database we don't know")
+            except olddata.OldProblem:
+                pass
+        db = sqlite3.connect(later)
+        assert db.execute("SELECT count(*) FROM urls").fetchone()[0] == 0
+        db.close()
+
+
+@test
+def helper_answers_only_what_it_knows():
+    with tempfile.TemporaryDirectory() as tmp:
+        keep, os.environ["XDG_DATA_HOME"] = os.environ.get("XDG_DATA_HOME"), tmp
+        try:
+            started = []
+            places = types.SimpleNamespace(data=tmp)
+
+            def say(message):
+                return bringover.answer(message, places, lambda p, choice: started.append(choice))
+            assert say({"what": "peek"}) == {"ok": True, "found": False, "last": None}
+            assert say({"what": "look"})["found"] is False
+            for bad in ({}, {"what": "run"}, {"what": "start"}, {"what": "start", "bookmarks": True, "primary": ["x"]}):
+                assert say(bad)["ok"] is False, bad
+            assert not started
+            assert say({"what": "start", "bookmarks": True, "other": "x"}) == {"ok": True}
+            assert started == [{"bookmarks": True, "history": False, "passwords": False, "primary": ""}]
+        finally:
+            if keep is None:
+                del os.environ["XDG_DATA_HOME"]
+            else:
+                os.environ["XDG_DATA_HOME"] = keep
+    for raw in (b"", b"\1\0", struct.pack("=I", 1 << 20) + b"{}", struct.pack("=I", 2) + b"[]"):
+        assert bringover._read_message(io.BytesIO(raw)) is None
+    assert bringover._read_message(io.BytesIO(struct.pack("=I", 2) + b"{}")) == {}
+
+
+# ------------------------------------------------------------------------------------------------ the look on pages
+
+@test
+def page_styles_can_only_be_styles():
+    assert pages.style_text("/* `$ */ a { color : red ; }\n b{}", "x") == "a{color : red;}b{}"
+    for bad in ("a{`}", "a{\\}", "a{${x}}", "</style>", "@import 'x';", "a{"):
+        try:
+            pages.style_text(bad, "x")
+            raise AssertionError(f"taken: {bad}")
+        except ValueError:
+            pass
+    look = pages.Look(os.path.join(ROOT, "layer", "pages"))
+    assert look.parts and look.texts and look.sheets and pages.MARK in look.everywhere
 
 
 @test

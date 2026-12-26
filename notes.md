@@ -315,7 +315,7 @@ first build set five of them on Windows, and they would have done this:
 | RestoreOnStartup (1) | "continue where you left off" | the first run sets `session.restore_on_startup` 1 |
 | HomepageIsNewTabPage | the Home button opens the start page | the first run sets it (and it is Chromium's default) |
 | MetricsReportingEnabled (false) | usage reports off | nothing needed: builds that aren't Google Chrome have no usage reporting at all |
-| NTPFooterManagementNoticeEnabled (false) | no "managed" note under the new tab page | nothing needed: Meerkat's start page replaces that page |
+| NTPFooterManagementNoticeEnabled (false) | no "managed" note under the new tab page | the note stays there on Windows, in DadsFam's words ("Safety settings set by DadsFam") |
 
 Without the first, searches from the address bar went to ungoogled-chromium's "No Search" (`http://WORD/`), which fails.
 
@@ -343,7 +343,36 @@ the stop list. The private half is kept on DadsFam's own computer, outside every
 container; signing happens only there. The key used while 1.0.0 was first built (72f37c2f54782422) was retired before
 anything was published, and nothing trusts it.
 
-## Metered connections (planned for 1.0.1)
+## Older AMD graphics cards on Wayland
+
+`app/dadsfam_meerkat/graphics.py` says why. The starter runs it only on Wayland with an AMD card, and sets
+`AMD_DEBUG=notiling` when the desktop offers one of the layouts that the engine trips over. Take it out once the engine
+has Chromium's CL 8847181 ("Support DRM format modifiers" with bit 31): start the engine without it on such a card, and
+look for crash dumps (`coredumpctl list chrome`). `tests/start-time.py` measures the start.
+
+## Bringing things over from DadsFam Browser
+
+`bringover.py` (the helper and the job) and `olddata.py` (reads the old profile) say how it works. To know when changing it:
+
+- The page may only talk to the helper through Chromium's native messaging. On Linux the starter puts the helper's
+  record into the profile (`NativeMessagingHosts/`), on Windows the installer puts it under
+  `HKCU\Software\Chromium\NativeMessagingHosts`. Only Meerkat's own extension ID is allowed in it.
+- Passwords go in through the engine's own password page (`chrome.passwordsPrivate.addPassword`), started out of sight
+  with no network, so the engine locks them with the keyring's or Windows account's key. A later engine may change that
+  page: the job then says that the engine didn't take them, and nothing is lost.
+- History goes into the engine's database directly, in one step, and only if its tables are as expected.
+- Firefox changed the way a profile's key is made with a primary password (SHA-384 and 48 bytes of salt since NSS
+  3.13x); both ways are read.
+- The start page offers it once. "Not now" and the cross are remembered; Safety settings keeps the button.
+
+## The look on the engine's own pages
+
+`pages.py` says how the styles get into `resources.pak`. Nothing is found by number or short name, because those change
+with every engine; what isn't found is written to the log ("not found in this engine: ..."), so look there after an
+engine update. `layercheck.check_pages` opens the main pages in every start test. Levels: "full", then "words" (the
+engine's own pages, DadsFam's words and pictures).
+
+## Metered connections (planned)
 
 An engine is 160–200 MB, and ungoogled-chromium brings out three to five a month. DadsFam Meerkat doesn't yet notice a
 metered connection. The plan: no engine download in the background on a metered connection (GIO's network monitor on
@@ -409,5 +438,8 @@ people get it only then.
   Control, Defender's file locks during the engine's first start, or a new PC's own list of root certificates (the
   updater brings GitHub's roots itself, `github-roots.crt`). Before the Windows installer is published, one run on a
   real Windows 11 PC that isn't in a domain, with Defender on and an account whose name isn't plain English letters.
+- On Windows the engine asks once, over the first new tab, "Did you mean to change this page?", because an extension
+  (Meerkat's start page) replaces its own. "Keep it" is the right answer. The question protects people from bad
+  extensions and has the same words for all of them, so DadsFam neither hides nor rewords it.
 - On a Windows PC, programs the person runs can change DadsFam's settings in the person's part of the registry (that
   is what lets DadsFam set them without an administrator). The watcher puts DadsFam's back at every start.

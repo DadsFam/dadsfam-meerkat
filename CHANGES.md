@@ -1,5 +1,28 @@
 # What changed in DadsFam Meerkat
 
+## 1.1.0 (26 December 2026)
+
+**Bring your things over from DadsFam Browser.** One button on the start page (and in Safety settings) brings
+bookmarks, history and saved passwords over from DadsFam Browser on the same computer, on Linux and Windows. It shows
+what it found first, never changes DadsFam Browser's own data, and makes no file with readable passwords.
+
+**DadsFam's look on every page.** Settings, history, bookmarks, downloads, passwords, extensions, the side panel, print
+preview and the error pages now look like DadsFam Browser, in light and dark. Every new engine is tested with it, and
+an engine that doesn't work with it keeps its own pages.
+
+**Opens fast on older AMD graphics cards.** Since Mesa 26.3, the engine's graphics process crashed three times at every
+start on Wayland with a Radeon HD 7000 to RX 590 (https://github.com/electron/electron/issues/56129), which took about
+14 seconds. DadsFam Meerkat now sees this beforehand and asks the graphics driver for plain buffers. The window opens
+in about a second, and is drawn by the graphics card again.
+
+**Fixed.**
+
+- What a page sent at the very moment its private window closed could still land in the Shield's kept numbers. Now
+  only what surely comes from a normal window is written down.
+- Guest windows are off: extensions, and so the Shield, can't run in them.
+- Filters people add to uBlock Origin themselves ("My filters") are kept and used.
+- When a new engine doesn't work out, DadsFam Meerkat goes back to the one that last worked.
+
 ## 1.0.0 (22 December 2026)
 
 The first release, for Fedora, Arch and Windows 10 and 11 (64-bit).

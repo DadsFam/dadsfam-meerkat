@@ -6,15 +6,15 @@ taken out, and adds DadsFam's look, plain words, start page, side rail and a Shi
 **Free and open source.** DadsFam's parts are under the Mozilla Public License 2.0. The engine, uBlock Origin and
 the block lists keep their own licences (see `NOTICE.txt`).
 
-Version 1.0.0, for Fedora, Arch and Windows 10 and 11 (64-bit).
+Version 1.1.0, for Fedora, Arch and Windows 10 and 11 (64-bit).
 
 ## Installing
 
 | Computer | File | How |
 |---|---|---|
-| Fedora | `dadsfam-meerkat-1.0.0-1.x86_64.rpm` | `sudo dnf install ./dadsfam-meerkat-1.0.0-1.x86_64.rpm` |
-| Arch | `dadsfam-meerkat-1.0.0-1-x86_64.pkg.tar.zst` | `sudo pacman -U dadsfam-meerkat-1.0.0-1-x86_64.pkg.tar.zst` |
-| Windows 10 and 11 | `DadsFam-Meerkat-Setup-1.0.0.exe` | open it. It installs for you only, without asking for an administrator |
+| Fedora | `dadsfam-meerkat-1.1.0-1.x86_64.rpm` | `sudo dnf install ./dadsfam-meerkat-1.1.0-1.x86_64.rpm` |
+| Arch | `dadsfam-meerkat-1.1.0-1-x86_64.pkg.tar.zst` | `sudo pacman -U dadsfam-meerkat-1.1.0-1-x86_64.pkg.tar.zst` |
+| Windows 10 and 11 | `DadsFam-Meerkat-Setup-1.1.0.exe` | open it. It installs for you only, without asking for an administrator |
 
 `SHA256SUMS` lists every file's checksum. `SHA256SUMS.sig` is DadsFam Meerkat's signature on that list.
 
@@ -27,6 +27,9 @@ passed its checks.
 **Private windows on Windows.** Windows starts DadsFam Meerkat with its Shield switched off in private windows.
 Safety settings shows how to switch it on: open Extensions, choose Details under uBlock Origin and under DadsFam
 Meerkat, and switch on "Allow in private windows".
+
+**"Did you mean to change this page?"** On Windows the engine asks this over the first new tab, because DadsFam
+Meerkat's start page takes the place of its own. Choose "Keep it".
 
 **Windows warns about new programs.** DadsFam Meerkat isn't signed with a paid certificate, so Windows' SmartScreen
 shows "Windows protected your PC" the first time. Click "More info", then "Run anyway".
@@ -47,6 +50,17 @@ doesn't yet hold them back on a metered connection (a phone's hotspot, for examp
 ## What it does
 
 - **DadsFam's look**, in light and dark: the navy window frame and address bar, blue-to-violet buttons, rounded cards.
+  The engine's own pages have it too: settings, history, bookmarks, downloads, passwords, extensions, the side panel,
+  print preview and the error pages.
+- **Your things from DadsFam Browser.** If DadsFam Browser is on the same computer, the start page offers to bring
+  your bookmarks, history and saved passwords over; "Safety settings" has the same button. It shows what it found,
+  you choose, Meerkat closes for a moment and opens again with your tabs, and then says what came over.
+  - DadsFam Browser's own data is only read, never changed.
+  - Passwords go straight into the engine's own password store. No file with readable passwords is made.
+  - If DadsFam Browser has a primary password, it is asked for once and not kept.
+  - What is in Meerkat already stays as it is, and doing it twice adds nothing twice.
+  - History comes from the last 90 days, which is as long as the engine keeps it.
+  - Passwords for a router's or server's own sign-in window can't be stored by Meerkat; it says how many there are.
 - **Plain words**: "New private window" instead of Incognito, "Safety settings set by DadsFam" instead of "Managed by
   your organization", and so on.
 - **The start page**: greeting and clock, search, your own sites, and the Shield's count for today.
@@ -159,11 +173,22 @@ still asks it to wait, it waits until the time GitHub gives, and Safety settings
 
 ## What can't be changed
 
-Chromium's tabs, address bar, menus and dialogs keep their shapes: those are built into the engine's code, and DadsFam
-Meerkat doesn't change that code. They do get DadsFam's colours, words and pictures. Some of the engine's small
-pictures (the private window's hat and glasses, the symbol beside "DadsFam Meerkat" in the address bar) and words
-written into its code (such as "Chrome Policies" on the technical policy page) stay too. Other languages than English
-keep the engine's words, with "Chromium" and "Chrome" replaced by the name.
+These are built into the engine's program, and changing them would mean compiling Chromium, which DadsFam Meerkat
+doesn't do. They do get DadsFam's colours and words:
+
+- the shape and height of the tabs, the toolbar and the address bar, and the list under the address bar;
+- the main menu, the right-click menus and the menus of drop-down lists on web sites;
+- the window's frame and its buttons;
+- small windows of the engine: "Save password?", site permissions, the bookmark star's window, "Clear browsing data"
+  when it opens as a window, and file pickers (those are the desktop's own);
+- a few small pictures (the private window's hat and glasses, the symbol beside "DadsFam Meerkat" in the address bar)
+  and words written into the program (such as "Chrome Policies" on the technical policy page);
+- the built-in PDF reader's page area and the developer tools.
+
+Other languages than English keep the engine's words, with "Chromium" and "Chrome" replaced by the name.
+
+The look on the engine's pages is put on again for every new engine and tested before that engine is used. If a new
+engine's pages don't work with it, that engine keeps its own pages, and everything else works as before.
 
 ## How it is made
 
@@ -240,9 +265,16 @@ the container as root (`podman exec -u root`): `tools/build.py` makes a `root` f
 - `tests/look-run.sh` and `tests/sheets.sh` take pictures of every page in light and dark, next to stock
   ungoogled-chromium and DadsFam Browser.
 - `tests/cold-start.sh OUT SECONDS BROWSER` records every name a new profile contacts on its own.
+- `python3 -I tests/pages.py` takes pictures of the engine's own pages in light and dark.
+- `tests/bringover/` makes DadsFam Browser profiles of a made-up person (`make_old.py`), and brings their things over in
+  a throwaway container, from the start page's button to what is in Meerkat afterwards (`run.sh`).
+- `tests/start-time.py LAUNCHER` measures the time from the start to the drawn start page, with throwaway profiles.
+- `tests/userfilters-run.sh OUT` checks that a person's own lists and filters in uBlock Origin are kept and used.
+- `tests/admin-policies-check.py` checks that DadsFam's settings leave an administrator's own alone.
 - `tests/updater/` tests the engine and layer updates on Fedora and Arch, `tests/wine/` the Windows version. Their
   stand-in GitHub answers the way GitHub does: every download is a 302 to a signed address on GitHub's file host, and
-  its API counts 60 questions an hour and answers 403 or 429 when they run out.
+  its API counts 60 questions an hour and answers 403 or 429 when they run out. With `ONLY_UPDATE=1` and an older and
+  a newer release they test only that update, with a person's bookmarks, password, history and settings in it.
 - `python3 -I tests/real-github.py NEW_FOLDER` runs the updater's own code against the real GitHub: the feeds, the
   engine it would pick today (downloaded through GitHub's real redirect and checked), uBlock Origin's newest release
   with DadsFam's changes made to it, and DadsFam's own repository. It asks GitHub's API 4 questions.

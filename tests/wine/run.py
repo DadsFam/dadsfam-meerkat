@@ -5,7 +5,7 @@
 container (tests/wine/wine.sh starts it). Runs as root; Wine runs as "person".
 
   /src      this source          /rel   the release folder (DadsFam-Meerkat-Setup-1.0.0.exe)
-  /rel101   a test 1.0.1 release with its Setup exe, signed with Meerkat's real key outside the container
+  /next     a newer release with its Setup exe, signed with Meerkat's real key outside the container
   /engine   ungoogled-chromium's real Windows build (159.0.8154.58-1.1)      /probe  real records saved from GitHub
   /out      results.json, pictures and logs
 
@@ -37,6 +37,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, "/src/app")
 from dadsfam_meerkat import winpolicy  # noqa: E402
+sys.path[:0] = ["/src/tests/updater", "/src/tests/bringover"]
+import keep  # noqa: E402
 
 SITE, OUT = "/srv/standin", "/out"
 HOME = "/home/person"
@@ -154,13 +156,13 @@ def scene(releases, inis, files, layer=None, note=""):
     shutil.copyfile("/probe/ubo-latest.json", f"{SITE}/api.github.com/repos/gorhill/uBlock/releases/latest")
     # the package's uBlock Origin (a plain archive made from the .crx its author signed) is the newest here; its .crx,
     # from the work folder's downloads, is what GitHub would give for that version
-    bundled = [n for n in os.listdir(f"{PROG}/layer/ublock") if n.endswith(".dadsfam.zip")] \
-        if os.path.isdir(f"{PROG}/layer/ublock") else []
-    have = bundled[0][len("uBlock0_"):-len(".dadsfam.zip")] if bundled else ubo["tag_name"]
+    # (Meerkat 1.0.0's installer has the .crx itself)
+    names = sorted(os.listdir(f"{PROG}/layer/ublock")) if os.path.isdir(f"{PROG}/layer/ublock") else []
+    have = next((m[1] for m in (re.fullmatch(r"uBlock0_([0-9.]+)\.(?:dadsfam\.zip|chromium\.crx)", n) for n in names) if m), ubo["tag_name"])
     write(f"{SITE}/github.com/gorhill/uBlock/releases.atom", atom("gorhill/uBlock", [(have, ubo["published_at"])]))
     crx = f"uBlock0_{have}.chromium.crx"
-    if os.path.exists(f"/ubo/{crx}"):
-        fmap[f"github.com/gorhill/uBlock/releases/download/{have}/{crx}"] = f"/ubo/{crx}"
+    if os.path.exists(f"/dl/ubo-{have}/{crx}"):
+        fmap[f"github.com/gorhill/uBlock/releases/download/{have}/{crx}"] = f"/dl/ubo-{have}/{crx}"
     os.makedirs(f"{SITE}/github.com/ungoogled-software/ungoogled-chromium")
     shutil.copyfile("/probe/uc-tags.atom", f"{SITE}/github.com/ungoogled-software/ungoogled-chromium/tags.atom")
     d = f"{SITE}/raw.githubusercontent.com/DadsFam/dadsfam-meerkat/main/updates"
@@ -589,11 +591,13 @@ def t_updater():
 
 
 def t_layer_update():
-    names = sorted(n for n in os.listdir("/rel101") if os.path.isfile(f"/rel101/{n}"))
-    assets = [{"name": n, "size": os.path.getsize(f"/rel101/{n}"), "path": f"/rel101/{n}",
-               "browser_download_url": f"https://github.com/DadsFam/dadsfam-meerkat/releases/download/v1.0.1/{n}"} for n in names]
-    real_scene(layer={"tag_name": "v1.0.1", "draft": False, "prerelease": False, "assets": assets},
-               note="DadsFam Meerkat 1.0.1 is out (test release, Setup exe signed with Meerkat's real key)")
+    old = open(f"{PROG}/VERSION").read().strip()
+    new = next(re.fullmatch(r"dadsfam-meerkat-([0-9.]+)\.tar\.gz", n)[1] for n in sorted(os.listdir("/next")) if n.endswith(".tar.gz"))
+    names = sorted(n for n in os.listdir("/next") if os.path.isfile(f"/next/{n}"))
+    assets = [{"name": n, "size": os.path.getsize(f"/next/{n}"), "path": f"/next/{n}",
+               "browser_download_url": f"https://github.com/DadsFam/dadsfam-meerkat/releases/download/v{new}/{n}"} for n in names]
+    real_scene(layer={"tag_name": f"v{new}", "draft": False, "prerelease": False, "assets": assets},
+               note=f"DadsFam Meerkat {new} is out (test release, Setup exe signed with Meerkat's real key)")
     py("check", "--force", timeout=900)
     ready = os.path.exists(f"{DATA}/updates/ready.txt")
     record("layer update found, downloaded and its signature checked", ready, f"state {jread(f'{DATA}/state.json', {}).get('layer_update')}")
@@ -604,7 +608,7 @@ def t_layer_update():
     n = wait_hits("/opened-while-an-update-waits", 120)
     ver = open(f"{PROG}/VERSION").read().strip()
     record("a start with a link opens it at once; the waiting update is left for the next plain start",
-           n == 1 and ver == "1.0.0" and os.path.exists(f"{DATA}/updates/ready.txt"),
+           n == 1 and ver == old and os.path.exists(f"{DATA}/updates/ready.txt"),
            f"link asked for {n}x; installed {ver}; update still waiting {os.path.exists(f'{DATA}/updates/ready.txt')}")
     close_browser()
     q.wait(30) if q.poll() is None else None
@@ -618,14 +622,117 @@ def t_layer_update():
         ver = open(f"{PROG}/VERSION").read().strip() if os.path.exists(f"{PROG}/VERSION") else None
         cur = open(f"{DATA}/current.txt").read().strip() if os.path.exists(f"{DATA}/current.txt") else ""
         lv = open(f"{DATA}/engines/{cur}/.layer-version").read().strip() if os.path.exists(f"{DATA}/engines/{cur}/.layer-version") else None
-        if ver == "1.0.1" and lv == "1.0.1":
+        if ver == new and lv == new:
             break
     shot("after-layer-update")
     record("the starter installs it quietly (Setup /S /START), and the engine gets the new layer",
-           ver == "1.0.1" and lv == "1.0.1", f"installed {ver}, engine layer {lv}, in {time.monotonic() - t:.0f} s")
+           ver == new and lv == new, f"installed {ver}, engine layer {lv}, in {time.monotonic() - t:.0f} s")
     person(["wine", "taskkill", "/F", "/IM", "chrome.exe"], timeout=60)
     time.sleep(3)
     sh("pkill -f 'chrome.exe' ; true")
+
+
+def open_browser():
+    p = subprocess.Popen(["runuser", "-u", "person", "--"] + ENV + ["wine", f"{WPROG}\\DadsFam Meerkat.exe", "--no-sandbox",
+                         "--remote-debugging-port=9333"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    end = time.monotonic() + 90
+    while time.monotonic() < end and not tabs_now():
+        time.sleep(1)
+    time.sleep(10)
+    return p
+
+
+def t_kept():
+    """A person's own things before and after an update."""
+    old, mid = open(f"{PROG}/VERSION").read().strip(), jread(f"{PROG}/layer/ids.json", {}).get("meerkat")
+    open_browser()
+    before = keep.plant(9333, mid)
+    close_browser()
+    disk = keep.on_disk(f"{DATA}/User Data")
+    record(f"a person's own things are in {old}", before == keep.WANT, before if before != keep.WANT else "")
+    t_layer_update()
+    open_browser()
+    after, answer = keep.look(9333, mid), keep.helper(9333, mid)
+    shot("after-update")
+    close_browser()
+    ver = open(f"{PROG}/VERSION").read().strip()
+    record(f"{old} -> {ver} keeps bookmarks, passwords, history and settings", ver != old and after == keep.WANT
+           and keep.same_on_disk(disk, keep.on_disk(f"{DATA}/User Data")), after if after != keep.WANT else "the password's lock and every visit unchanged too")
+    record("after the update the page can ask Meerkat's helper", isinstance(answer, dict) and answer.get("allowed") is True
+           and "wasn't found" in str(answer.get("says")), answer)
+
+
+def t_bring():
+    """Bringing things over from DadsFam Browser, from the page's own button to what is in Meerkat afterwards."""
+    import make_old
+    import want
+    mid, place = jread(f"{PROG}/layer/ids.json", {}).get("meerkat"), f"{LOCAL}/DadsFam Browser/Profile"
+    os.makedirs(os.path.dirname(place))
+    shutil.copytree("/old/plain", place, symlinks=True)
+    sh(["chown", "-hR", "person:person", f"{LOCAL}/DadsFam Browser"])
+    before = want.sums(place)
+    open_browser()
+    keep.tab(9333, "chrome://bookmarks/")
+    keep.ask(9333, "chrome://bookmarks", "chrome.bookmarks.create({parentId: '1', title: 'Mine', url: 'https://mine.example/'}).then(() => 1)")
+    keep.tab(9333, "chrome://password-manager/passwords")
+    keep.ask(9333, "chrome://password-manager", want.ADD % ("'https://shop.example/'", "'sam@family.example'", json.dumps(want.MINE)))
+    keep.tab(9333, f"chrome-extension://{mid}/import.html")
+    end, says = time.monotonic() + 60, None
+    while time.monotonic() < end:
+        says = keep.ask(9333, "/import.html", "document.getElementById('choose').hidden ? null : ['n-bookmarks','n-history','n-passwords'].map(i => document.getElementById(i).textContent)")
+        if isinstance(says, list):
+            break
+        time.sleep(1)
+    shot("bring-found")
+    record("bringing over: the page shows what DadsFam Browser has", says == ["8 bookmarks", "62 pages from the last 90 days", "7 passwords"], says)
+    tabs = [u for u in tabs_now() if "/import.html" not in u]
+    t = time.monotonic()
+    keep.ask(9333, "/import.html", "document.getElementById('go').click()", 5)
+    got, again, n = None, False, 0
+    while time.monotonic() - t < 180 and not (got and again):
+        time.sleep(1.5)
+        if n < 14:
+            shot(f"bring-window-{n:02d}")
+            n += 1
+        got = jread(f"{DATA}/bring-over.json")
+        again = "/import.html#done" in sh("ps -eo args").stdout
+    record("bringing over: Meerkat closes, the work is done, and Meerkat is started again on the page that says so",
+           got and again and "problem" not in got, f"{time.monotonic() - t:.0f} s; {got}")
+    got = got or {}
+    record("bringing over: the counts", got.get("passwords") == {"added": 5, "already": 1, "windows": 1, "bad": 0}
+           and got.get("bookmarks") == {"added": 8, "already": 0, "bad": 0} and (got.get("history") or {}).get("added") == 64, "")
+    record("bringing over: the old profile is byte for byte what it was", want.sums(place) == before)
+    time.sleep(3)
+    close_browser()                                # the one the starter opened has the engine's sandbox, which Wine can't do
+    texts, left = [x[4] for x in make_old.LOGINS], []
+    for top, _, files in os.walk(C):
+        for f in files if "/engines/" not in top and "/windows/" not in top else ():
+            p = os.path.join(top, f)
+            if os.path.isfile(p) and not os.path.islink(p):
+                with open(p, "rb") as g:
+                    data = g.read()
+                if any(x.encode() in data or x.encode("utf-16-le") in data for x in texts):
+                    left.append(p)
+    record("bringing over: no password as readable text in any file", not left, left)
+    open_browser()
+    now = tabs_now()
+    record("bringing over: the tabs that were open are there", not [u for u in tabs if u not in now], f"before {tabs}, now {now}")
+    keep.tab(9333, "chrome://bookmarks/")
+    tree = keep.ask(9333, "chrome://bookmarks", want.TREE)
+    right = isinstance(tree, list) and tree[0][1] == want.BAR and tree[1][1] == want.OTHER
+    record("bringing over: the bookmarks are right, in their folders and order", right, "" if right else tree)
+    keep.tab(9333, "chrome://password-manager/passwords")
+    names = keep.ask(9333, "chrome://password-manager", want.KEYS)
+    names = sorted(k for k, _ in names) if isinstance(names, list) else names
+    record("bringing over: the password page lists every name and site once",
+           names == sorted(f"{o}/ {u}" for o, _, r, u, _ in make_old.LOGINS if r is None), names)
+    keep.tab(9333, f"chrome-extension://{mid}/import.html#done")
+    time.sleep(3)
+    shot("bring-done")
+    close_browser()
+    disk = keep.on_disk(f"{DATA}/User Data")
+    record("bringing over: the engine locked every password with this Windows account's key",
+           bool(disk["key"]) and len(disk["Login Data"]) == 6 and all(r[2].startswith(b"v10".hex()) for r in disk["Login Data"]), len(disk["Login Data"]))
 
 
 def t_uninstall():
@@ -655,12 +762,19 @@ def t_uninstall():
 def main():
     setup()
     t_install()
-    if t_first_run():
+    first = t_first_run()
+    if first and os.environ.get("ONLY_UPDATE") == "1":
+        t_kept()
+    elif first and os.environ.get("ONLY_BRING") == "1":
+        t_bring()
+    elif first:
         t_browser()
         t_links()
         t_updater()
-        if os.path.isdir("/rel101") and any(n.endswith(".exe") for n in os.listdir("/rel101")):
+        if os.path.isdir("/next") and any(n.endswith(".exe") for n in os.listdir("/next")):
             t_layer_update()
+        if os.path.isdir("/old"):
+            t_bring()
     for name in ("update.log", "state.json", "status.json"):
         if os.path.exists(f"{DATA}/{name}"):
             shutil.copyfile(f"{DATA}/{name}", f"{OUT}/person-{name}")

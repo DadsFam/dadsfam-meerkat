@@ -4,7 +4,8 @@
 """Bringing things over from DadsFam Browser, as a person does it: the installed package, its start page, the import page
 and its buttons, on a private screen, with the made-up profiles of make_old.py (inside a throwaway container; see run.sh).
 
-    run.py plain|open|primary|none      which old profile the made-up person has ("plain" with a GNOME keyring)
+    run.py plain|open|primary|none      which old profile the made-up person has ("plain" with a GNOME keyring,
+                                        "open" in dark)
 
 /old has the profiles, /rel the package, /engine an unpacked engine, /out takes pictures and results.json."""
 import hashlib
@@ -24,13 +25,13 @@ sys.dont_write_bytecode = True
 sys.path[:0] = ["/src/tests", "/src/tests/bringover"]
 import cdp  # noqa: E402
 import make_old  # noqa: E402
+from want import ADD, BAR, HISTORY_ROWS, KEYS, MINE, OTHER, TREE, sums  # noqa: E402
 
 KIND = sys.argv[1]
 HOME = "/home/person"
 DATA, PROFILE = f"{HOME}/.local/share/dadsfam-meerkat", f"{HOME}/.config/dadsfam-meerkat"
 OLD = f"{HOME}/.local/share/dadsfam-browser/profile"
 OUT, PORT, DISPLAY, RUN = "/out", 9222, ":77", "/tmp/run-person"
-MINE = "Meerkat-Own-1"                    # the person has another password in Meerkat for a name and site of the old one
 results = []
 
 
@@ -95,7 +96,8 @@ def until(test, seconds=30, every=0.3):
 
 
 def start(env):
-    subprocess.Popen(["runuser", "-u", "person", "--", *env, "/usr/bin/dadsfam-meerkat", f"--remote-debugging-port={PORT}"],
+    subprocess.Popen(["runuser", "-u", "person", "--", *env, "/usr/bin/dadsfam-meerkat", f"--remote-debugging-port={PORT}",
+                      *(["--force-dark-mode"] if KIND == "open" else [])],
                      stdout=open(f"{OUT}/browser.log", "a"), stderr=subprocess.STDOUT, start_new_session=True)
     until(pages, 40, 0.2)
     time.sleep(2)
@@ -124,22 +126,6 @@ def open_tab(url):
 def picture(name):
     person(["env", f"DISPLAY={DISPLAY}", "import", "-window", "root", f"{RUN}/{name}.png"])
     shutil.copyfile(f"{RUN}/{name}.png", f"{OUT}/{name}.png")
-
-
-def sums(folder):
-    out = {}
-    for top, _, files in os.walk(folder):
-        out[top] = os.lstat(top).st_mtime_ns
-        for f in files:
-            p = os.path.join(top, f)
-            s = os.lstat(p)
-            if os.path.islink(p):
-                what = os.readlink(p)
-            else:
-                with open(p, "rb") as g:
-                    what = hashlib.sha256(g.read()).hexdigest()
-            out[p] = (what, s.st_mtime_ns, s.st_size)
-    return out
 
 
 def readable_passwords():
@@ -203,18 +189,6 @@ def install():
         raise RuntimeError("no engine")
 
 
-ADD = ("new Promise(r => chrome.passwordsPrivate.addPassword({url: %s, username: %s, password: %s, note: '', useAccountStore: false},"
-       " () => r(chrome.runtime.lastError?.message || 'ok')))")
-KEYS = "chrome.passwordsPrivate.getCredentialGroups().then(gs => gs.flatMap(g => g.entries.map(e => [e.affiliatedDomains[0].signonRealm + ' ' + e.username, e.id])))"
-TREE = "chrome.bookmarks.getTree().then(t => { const f = n => n.children ? [n.title, n.children.map(f)] : [n.title, n.url]; return t[0].children.map(f); })"
-HISTORY_ROWS = "document.querySelector('history-app').shadowRoot.querySelector('#history').shadowRoot.querySelectorAll('history-item').length"
-BAR = [["Mine", "https://mine.example/"], ["DadsFam", "https://www.dadsfam.example/"],
-       ["School", [["Maths <homework> & more", "https://school.example/maths?a=1&b=2"], ["Grade 7", [["Bibliotéka 漢字", "https://library.example/%C3%A9"]]]]],
-       ["", "https://notitle.example/"]]
-OTHER = [["Recipes", "https://food.example/braai"], ["Same as on the toolbar", "https://www.dadsfam.example/"], ["Later", "https://later.example/"],
-         ["Tidy the page", "javascript:void(document.title='tidy')"]]
-
-
 def chosen_page(mid):
     open_tab(f"chrome-extension://{mid}/import.html")
     until(lambda: js("import.html", "document.getElementById('choose').hidden === false") is True)
@@ -240,6 +214,8 @@ def after_checks(got, tabs):
     start(ENV)
     now = pages()
     record("the tabs that were open are there", not [u for u in tabs if u not in now], f"before {tabs}, now {now}")
+    again = [u for u in now if "/import.html" in u]
+    record("one tab says what came over, not two", len(again) == 1 and again[0].endswith("#done"), again)
     open_tab("chrome://bookmarks/")
     tree = js("chrome://bookmarks", TREE)
     right = isinstance(tree, list) and tree[0][1] == BAR and tree[1][1] == OTHER
@@ -255,6 +231,18 @@ def after_checks(got, tabs):
     rows = until(lambda: js("chrome://history", HISTORY_ROWS) or None, 10)
     record("the history page shows the pages", isinstance(rows, int) and rows > 0, rows)
     picture("5-history")
+    open_tab(f"chrome-extension://{js('newtab', 'chrome.runtime.id')}/import.html#done")
+    time.sleep(1)
+    picture("5-done")
+    open_tab(f"chrome-extension://{js('newtab', 'chrome.runtime.id')}/safety.html")
+    time.sleep(3)
+    js("safety.html", "document.getElementById('open-import').scrollIntoView({block: 'center'})")
+    time.sleep(1)
+    picture("5-safety")
+    js("safety.html", "document.getElementById('open-import').click()")
+    time.sleep(2)
+    record("Safety settings has the button too", any(u.endswith("/import.html") for u in pages()))
+    js("import.html", "document.getElementById('not-now')?.click()")
 
 
 def stored():
@@ -316,8 +304,8 @@ def main():
     t = time.monotonic()
     js("import.html", "document.getElementById('go').click()", 5)
     until(lambda: not browsers(), 20, 0.1)
-    time.sleep(1.5)
-    picture("3-window")
+    for i in range(8):                              # the small window that shows while Meerkat is closed
+        picture(f"3-window-{i}")
     got = import_done(None) or {}
     took = time.monotonic() - t
     time.sleep(4)

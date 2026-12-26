@@ -51,6 +51,7 @@ name	en	IDS_APP_MENU_BUTTON_DEFAULT_PROMPT	Make DadsFam Meerkat your main browse
 # (The engine's "Learn more" link on chrome://management points at a help page that ungoogled-chromium has made
 # unreachable, so it is left out: management_ui_handler.cc fills in $1 and $2 with GetStringFUTF16 and no offsets.)
 name	en	IDS_MANAGED	Safety settings set by DadsFam
+phrase	en	Managed by your organization	Safety settings set by DadsFam
 name	en	IDS_MANAGED_WITH_HYPERLINK	DadsFam keeps a few <a href="$1">safety settings</a> locked for you
 name	en	IDS_CONTROLLED_SETTING_POLICY	DadsFam keeps this setting locked for your safety.
 name	en	IDS_OPENS_MANAGEMENT_PAGE	See which safety settings DadsFam locks

@@ -15,6 +15,9 @@
   <categories><category>Network</category><category>WebBrowser</category></categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.1.0" date="2026-12-26">
+      <description><p>Brings bookmarks, history and passwords over from DadsFam Browser, has DadsFam's look on every page, and opens fast on older AMD graphics cards.</p></description>
+    </release>
     <release version="1.0.0" date="2026-12-22">
       <description><p>The first release: ungoogled-chromium with the DadsFam layer, the Shield and automatic, checked updates.</p></description>
     </release>

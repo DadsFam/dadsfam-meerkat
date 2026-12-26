@@ -7,7 +7,9 @@ starts it with the mounts below). Runs as root; the browser and the updater run 
     python3 -I /src/tests/updater/run.py fedora|arch
 
   /src      this source (read only)          /rel      the 1.0.0 release folder (rpm, pkg.tar.zst)
-  /rel101   a test 1.0.1 release, signed with Meerkat's real key outside the container (Fedora only)
+  /next     a newer release, signed with Meerkat's real key outside the container
+  ONLY_UPDATE=1  only the way from /rel to /next, with a person's own things in it (Arch, or VIA=package: with the
+            package manager, as people do by hand)
   /engines  the real engine archives 159.0.8154.107-1 and .112-1      /probe  real records saved from GitHub
   /out      results.json and the logs
 
@@ -21,12 +23,16 @@ import hashlib
 import json
 import os
 import pwd
+import re
 import shutil
 import signal
 import subprocess
 import sys
 import time
 import urllib.request
+
+sys.path[:0] = ["/src/tests/updater", "/src/tests/bringover"]
+import keep  # noqa: E402
 
 DISTRO = sys.argv[1]
 SITE, OUT = "/srv/standin", "/out"
@@ -180,12 +186,13 @@ def scene(releases, inis, files, tags=None, stop=None, tamper=None, layer=None, 
     shutil.copyfile("/probe/ubo-latest.json", f"{SITE}/api.github.com/repos/gorhill/uBlock/releases/latest")
     # the package's uBlock Origin (a plain archive made from the .crx its author signed) is the newest here; its .crx,
     # from the work folder's downloads, is what GitHub would give for that version
-    bundled = [n for n in os.listdir(f"{LIB}/layer/ublock") if n.endswith(".dadsfam.zip")][0]
-    have = bundled[len("uBlock0_"):-len(".dadsfam.zip")]
+    # (Meerkat 1.0.0's package has the .crx itself)
+    have = next(m[1] for m in (re.fullmatch(r"uBlock0_([0-9.]+)\.(?:dadsfam\.zip|chromium\.crx)", n)
+                               for n in sorted(os.listdir(f"{LIB}/layer/ublock"))) if m)
     write(f"{SITE}/github.com/gorhill/uBlock/releases.atom", atom("gorhill/uBlock", [(have, ubo["published_at"])]))
     crx = f"uBlock0_{have}.chromium.crx"
-    if os.path.exists(f"/ubo/{crx}"):
-        fmap[f"github.com/gorhill/uBlock/releases/download/{have}/{crx}"] = f"/ubo/{crx}"
+    if os.path.exists(f"/dl/ubo-{have}/{crx}"):
+        fmap[f"github.com/gorhill/uBlock/releases/download/{have}/{crx}"] = f"/dl/ubo-{have}/{crx}"
     write(f"{SITE}/github.com/ungoogled-software/ungoogled-chromium/tags.atom", tags or open("/probe/uc-tags.atom").read())
     if dadsfam:
         s, sig = stop or (open("/src/updates/stoplist.json", "rb").read(), open("/src/updates/stoplist.json.sig", "rb").read())
@@ -790,13 +797,19 @@ def t_first_start_github():
     shutil.rmtree(FRESH, ignore_errors=True)
 
 
+def next_version():
+    """The version of the newer release, from its source archive's name."""
+    return next(re.fullmatch(r"dadsfam-meerkat-([0-9.]+)\.tar\.gz", n)[1] for n in sorted(os.listdir("/next")) if n.endswith(".tar.gz"))
+
+
 def t_layer_update():
-    names = sorted(n for n in os.listdir("/rel101") if os.path.isfile(f"/rel101/{n}"))
+    new = next_version()
+    names = sorted(n for n in os.listdir("/next") if os.path.isfile(f"/next/{n}"))
     rpm = [n for n in names if n.endswith(".rpm")][0]
-    assets = [{"name": n, "size": os.path.getsize(f"/rel101/{n}"), "path": f"/rel101/{n}",
-               "browser_download_url": f"https://github.com/DadsFam/dadsfam-meerkat/releases/download/v1.0.1/{n}"} for n in names]
-    engine_scene(list(REAL), "DadsFam Meerkat 1.0.1 is out (a test release signed with Meerkat's real key)",
-                 layer={"tag_name": "v1.0.1", "draft": False, "prerelease": False, "assets": assets})
+    assets = [{"name": n, "size": os.path.getsize(f"/next/{n}"), "path": f"/next/{n}",
+               "browser_download_url": f"https://github.com/DadsFam/dadsfam-meerkat/releases/download/v{new}/{n}"} for n in names]
+    engine_scene(list(REAL), f"DadsFam Meerkat {new} is out (a test release signed with Meerkat's real key)",
+                 layer={"tag_name": f"v{new}", "draft": False, "prerelease": False, "assets": assets})
     with open("/usr/local/bin/pkexec", "w") as f:      # no desktop password window here: sudo stands in, for the helper only
         f.write("#!/bin/sh\nexec sudo -n \"$@\"\n")
     os.chmod("/usr/local/bin/pkexec", 0o755)
@@ -805,7 +818,7 @@ def t_layer_update():
     os.chmod("/etc/sudoers.d/meerkat-test", 0o440)
     meerkat("check", "--force", timeout=600)
     st = state()
-    got = (st.get("layer_update") or {}).get("version") == "1.0.1" and os.path.exists(f"{DATA}/updates/1.0.1/{rpm}")
+    got = (st.get("layer_update") or {}).get("version") == new and os.path.exists(f"{DATA}/updates/{new}/{rpm}")
     said = status().get("update") or {}
     record(f"{DISTRO}: layer update found, downloaded and its signature checked", got and said.get("state") == "offer",
            f"{st.get('layer_update')}; update says {said}")
@@ -824,12 +837,49 @@ def t_layer_update():
             os.rename(d + ".hidden", d)
     ver = open(f"{LIB}/VERSION").read().strip()
     record(f"{DISTRO}: layer update installed through the helper" + (" (rpm, dnf hidden)" if hidden else ""),
-           r.returncode == 0 and ver == "1.0.1", f"{r.stdout.strip()} {r.stderr.strip()[-200:]}; installed {ver}")
+           r.returncode == 0 and ver == new, f"{r.stdout.strip()} {r.stderr.strip()[-200:]}; installed {ver}")
     t = time.monotonic()
     meerkat("first-run", timeout=900)              # what the starter does when the layer changed
     lv = open(f"{DATA}/engine/.layer-version").read().strip() if current() else None
-    record(f"{DISTRO}: the engine gets the new layer", lv == "1.0.1",
+    record(f"{DISTRO}: the engine gets the new layer", lv == new,
            f"engine {current()}, layer {lv}, in {time.monotonic() - t:.0f} s (hard-linked copy, layer, start test)")
+
+
+def t_package_update():
+    """The newer package put on by hand, the way a person does with a downloaded file."""
+    new, end = next_version(), ".rpm" if DISTRO == "fedora" else ".pkg.tar.zst"
+    pkg = next(n for n in os.listdir("/next") if n.endswith(end))
+    r = sh(["dnf", "install", "-y", "-q", f"/next/{pkg}"] if DISTRO == "fedora" else ["pacman", "-U", "--noconfirm", f"/next/{pkg}"],
+           check=False, timeout=900)
+    ver = open(f"{LIB}/VERSION").read().strip()
+    meerkat("first-run", timeout=900)              # what the starter does when the layer changed
+    lv = open(f"{DATA}/engine/.layer-version").read().strip() if current() else None
+    record(f"{DISTRO}: the newer package goes on over the older one, and the engine gets its layer", r.returncode == 0 and ver == new and lv == new,
+           f"{pkg}: exit {r.returncode} {r.stderr.strip()[-300:] if r.returncode else ''}; installed {ver}; layer {lv}")
+
+
+def t_kept(update):
+    """A person's own things before and after an update."""
+    old, mid = open(f"{LIB}/VERSION").read().strip(), jread(f"{DATA}/engine/meerkat-engine.json", {})["extensions"]["meerkat"]
+    b = Browser()
+    b.start()
+    time.sleep(8)
+    before = keep.plant(b.port, mid)
+    b.stop()
+    disk = keep.on_disk(PROFILE)
+    record(f"{DISTRO}: a person's own things are in {old}", before == keep.WANT, before if before != keep.WANT else "")
+    update()
+    b = Browser()
+    b.start()
+    time.sleep(8)
+    after, answer = keep.look(b.port, mid), keep.helper(b.port, mid)
+    sh(["env", "DISPLAY=:77", "import", "-window", "root", f"{OUT}/after-update.png"], check=False)
+    b.stop()
+    ver = open(f"{LIB}/VERSION").read().strip()
+    record(f"{DISTRO}: {old} -> {ver} keeps bookmarks, passwords, history and settings", ver != old and after == keep.WANT
+           and keep.same_on_disk(disk, keep.on_disk(PROFILE)), after if after != keep.WANT else "the password's lock and every visit unchanged too")
+    record(f"{DISTRO}: after the update the page can ask Meerkat's helper", isinstance(answer, dict) and answer.get("allowed") is True
+           and "wasn't found" in str(answer.get("says")), answer)
 
 
 def t_stop_list():
@@ -905,7 +955,13 @@ def main():
         shutil.copytree("/src/app", f"{LIB}/app", ignore=shutil.ignore_patterns("__pycache__"))
         say("--- NOTE: the updater from the source folder is used in place of the package's (OVERLAY_APP=1)")
     setup()
-    if DISTRO == "fedora":
+    if os.environ.get("ONLY_UPDATE") == "1":
+        engine_scene(list(REAL), "both engines are out")
+        if t_first_run(E112):
+            t_browser("engine .112")
+            t_kept(t_layer_update if DISTRO == "fedora" and os.environ.get("VIA") != "package" else t_package_update)
+            t_browser("engine .112, after the update")
+    elif DISTRO == "fedora":
         engine_scene([E107], f"only {E107} is out")
         if t_first_run(E107):
             counts = t_browser("engine .107", live_status=True)
@@ -920,7 +976,7 @@ def main():
             t_behind()
             t_github_limits()
             t_first_start_github()
-            if os.path.isdir("/rel101"):
+            if os.path.isdir("/next"):
                 t_layer_update()
             t_stop_list()
     else:

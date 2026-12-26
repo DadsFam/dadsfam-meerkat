@@ -5,7 +5,7 @@
 html {
   --dadsfam-pages: 1;
   --df-window: #eef1f8; --df-card: #ffffff; --df-field: #ffffff; --df-raised: #ffffff; --df-sunken: #f3f5fb;
-  --df-text: #161d33; --df-muted: #5a6480; --df-line: rgba(26,38,82,.10); --df-line-strong: rgba(26,38,82,.22);
+  --df-text: #161d33; --df-muted: #525c78; --df-line: rgba(26,38,82,.10); --df-line-strong: rgba(26,38,82,.22);
   --df-accent: #3d5bd9; --df-accent-text: #3451d1; --df-on-accent: #ffffff; --df-tile: #e4eafd;
   --df-hover: rgba(61,91,217,.08); --df-press: rgba(61,91,217,.16); --df-soft: #e4eafd; --df-on-soft: #22379a;
   --df-locked: #a9b6ea; --df-good: #0f7a4f; --df-warn: #8a5300; --df-bad: #c4271d; --df-ring: rgba(61,91,217,.07);
