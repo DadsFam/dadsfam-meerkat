@@ -13,7 +13,9 @@ DadsFam policies, and it is asked over its debugging connection whether:
   3. uBlock Origin really blocks: a test page, answered by this test itself, asks for three well-known advert
      addresses, and at least one must be stopped by uBlock Origin;
   4. DadsFam's policies are applied (each one is on the engine's policy page, without an error);
-  5. the policy test page (chrome://policy/test, which would let anyone replace the policies) stays closed.
+  5. the policy test page (chrome://policy/test, which would let anyone replace the policies) stays closed;
+  6. the engine's own main pages (settings, history, bookmarks, downloads, extensions, passwords) open, show their
+     contents, run without a script error and have DadsFam's look (only where that look was put on them).
 
 The debugging connection is a pair of pipes between this test and the engine (--remote-debugging-pipe): nothing
 listens on a network port, so no other program or person on the computer can reach the engine while it is tested, and
@@ -394,6 +396,56 @@ def check_test_page_closed(cdp):
     return state
 
 
+class PagesFailed(Failed):
+    """All works but the engine's own pages with DadsFam's look on them."""
+
+
+PAGES = "the engine's pages: "          # as in selftest.py
+OWN_PAGES = ("chrome://settings/privacy", "chrome://history/", "chrome://bookmarks/", "chrome://downloads/",
+             "chrome://extensions/", "chrome://password-manager/passwords")
+
+
+def check_pages(cdp, seconds):
+    """6. the main pages: each one's own parts are there and drawn, and our style sheet is in it."""
+    ask = """(() => {
+        const all = [];
+        const walk = r => { for (const e of r.querySelectorAll('*')) { all.push(e); if (e.shadowRoot) walk(e.shadowRoot); } };
+        walk(document);
+        const seen = e => { const b = e.getBoundingClientRect(); return b.width > 20 && b.height > 10; };
+        return document.readyState === 'complete' && {
+            look: getComputedStyle(document.documentElement).getPropertyValue('--dadsfam-pages').trim(),
+            app: !!document.body && [...document.body.children].some(e => e.shadowRoot && seen(e)),
+            bar: all.some(e => e.localName === 'cr-toolbar' && e.shadowRoot && seen(e)),
+            title: all.some(e => /^H[12]$/.test(e.tagName) && e.textContent.trim() && seen(e))};
+    })()"""
+    pages = []
+    for url in OWN_PAGES:
+        _, session = cdp.open("about:blank")
+        cdp.call("Runtime.enable", {}, session)
+        cdp.post("Page.navigate", {"url": url}, session)
+        pages.append((url, session))
+    end = time.monotonic() + seconds
+    for url, session in pages:
+        while True:
+            try:
+                found = cdp.evaluate(session, ask) or {}
+            except RuntimeError:
+                found = {}
+            if found.get("app") and found.get("bar") and found.get("title") and found.get("look") == "1":
+                break
+            if time.monotonic() > end:
+                what = "it isn't drawn" if not (found.get("app") and found.get("bar") and found.get("title")) \
+                    else "it has no DadsFam look"
+                raise PagesFailed(f"{PAGES}{url} doesn't work with DadsFam's look ({what})")
+            time.sleep(0.3)
+        for e in cdp.take("Runtime.exceptionThrown", session):
+            d = e["params"]["exceptionDetails"]
+            words = str((d.get("exception") or {}).get("description") or d.get("text") or "")
+            if "SyntaxError" in words or "CSSStyleSheet" in words:      # what a style put in wrongly would give
+                raise PagesFailed(f"{PAGES}{url} has a script error ({words[:120]})")
+    return len(pages)
+
+
 # ---------------------------------------------------------------------------------------------- the whole test
 
 def _start(cmd, log, env, prefix=()):
@@ -575,14 +627,16 @@ def read_policies(*files):
 
 
 def check(exe, extensions, ids, policies, first_prefs=None, extra=(), timeout=90, probe=None, essential=ESSENTIAL,
-          prefix=None):
+          prefix=None, pages=False):
     """(True, "n.n s") when DadsFam's layer works on the engine at exe, else (False, the reason in plain words).
     extensions: {"meerkat": folder, "look": folder, "ublock": folder}; ids: {"meerkat": id, "look": id};
     policies: {name: value} as DadsFam sets them (see read_policies); first_prefs: the Preferences a new profile starts
     with (already filled in), or None. probe, if given, is called with what was found (for the log and DadsFam's
     tests): uBlock Origin's answer, the advert addresses it stopped, the policies the engine refused that aren't
     essential, and where the policy test page went. essential: the policies that must be applied without an error.
-    prefix: what the engine is started inside (Isolation.prefix); by default a network namespace of its own."""
+    prefix: what the engine is started inside (Isolation.prefix); by default a network namespace of its own.
+    pages: DadsFam's look is on the engine's own pages, so they are looked at too (last: a reason that starts with
+    PAGES means that everything else works)."""
     started = time.monotonic()
     profile = tempfile.mkdtemp(prefix="dadsfam-meerkat-layertest-")
     proc = cdp = None
@@ -619,6 +673,13 @@ def check(exe, extensions, ids, policies, first_prefs=None, extra=(), timeout=90
         page = check_test_page_closed(cdp)
         if probe:
             probe({"ublock": answer, "blocked": blocked, "refused_policies": refused, "test_page": page})
+        if pages:
+            try:
+                check_pages(cdp, 25)
+            except PagesFailed:
+                raise
+            except (Failed, RuntimeError) as e:
+                raise PagesFailed(f"{PAGES}{e}") from None
         return True, f"{time.monotonic() - started:.1f} s"
     except Failed as e:
         return False, str(e)

@@ -1,0 +1,148 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+/* DadsFam's colours and shapes for every page of the engine that uses its shared variables. The same palette as
+ * DadsFam Browser. Styles only; see app/dadsfam_meerkat/pages.py for where this goes and what it may not contain. */
+html {
+  --dadsfam-pages: 1;
+  --df-window: #eef1f8; --df-card: #ffffff; --df-field: #ffffff; --df-raised: #ffffff; --df-sunken: #f3f5fb;
+  --df-text: #161d33; --df-muted: #5a6480; --df-line: rgba(26,38,82,.10); --df-line-strong: rgba(26,38,82,.22);
+  --df-accent: #3d5bd9; --df-accent-text: #3451d1; --df-on-accent: #ffffff; --df-tile: #e4eafd;
+  --df-hover: rgba(61,91,217,.08); --df-press: rgba(61,91,217,.16); --df-soft: #e4eafd; --df-on-soft: #22379a;
+  --df-locked: #a9b6ea; --df-good: #0f7a4f; --df-warn: #8a5300; --df-bad: #c4271d; --df-ring: rgba(61,91,217,.07);
+  --df-grad: linear-gradient(135deg, #3b63f0, #6a46f0); --df-grad-hover: linear-gradient(135deg, #3455dc, #5d3be0);
+  --df-strip: linear-gradient(120deg, #0e1838, #1b2a63);
+  --df-shadow-1: 0 1px 2px rgba(20,30,70,.06), 0 2px 8px rgba(20,30,70,.06);
+  --df-shadow-2: 0 2px 6px rgba(20,30,70,.08), 0 10px 28px rgba(20,30,70,.12);
+  --df-shadow-3: 0 4px 12px rgba(20,30,70,.12), 0 20px 48px rgba(20,30,70,.20);
+}
+@media (prefers-color-scheme: dark) {
+  html {
+    --df-window: #0b0f1e; --df-card: #141a2e; --df-field: #1a2240; --df-raised: #181f37; --df-sunken: #10162a;
+    --df-text: #e8ecfa; --df-muted: #a3acc8; --df-line: rgba(160,178,255,.13); --df-line-strong: rgba(160,178,255,.30);
+    --df-accent: #9db1ff; --df-accent-text: #a9bbff; --df-on-accent: #0b1024; --df-tile: #232d54;
+    --df-hover: rgba(157,177,255,.10); --df-press: rgba(157,177,255,.18); --df-soft: #26315c; --df-on-soft: #d5deff;
+    --df-locked: #4a5894; --df-good: #5fdcaa; --df-warn: #fbcf5c; --df-bad: #ff9c94; --df-ring: rgba(130,152,255,.06);
+    --df-strip: linear-gradient(120deg, #0a1029, #1a2455);
+    --df-shadow-1: 0 1px 2px rgba(0,0,0,.30), 0 2px 8px rgba(0,0,0,.25);
+    --df-shadow-2: 0 2px 6px rgba(0,0,0,.35), 0 10px 28px rgba(0,0,0,.45);
+    --df-shadow-3: 0 4px 12px rgba(0,0,0,.45), 0 20px 48px rgba(0,0,0,.60);
+  }
+}
+html {
+  --md-background-color: var(--df-window) !important; --md-loading-message-color: var(--df-muted) !important;
+  --md-toolbar-height: 64px !important; --cr-toolbar-height: 64px !important;
+  --cr-card-background-color: var(--df-card) !important; --cr-card-border-radius: 16px !important;
+  --cr-card-shadow: 0 0 0 1px var(--df-line), var(--df-shadow-1) !important;
+  --cr-elevation-1: var(--df-shadow-1) !important; --cr-elevation-2: var(--df-shadow-1) !important;
+  --cr-elevation-3: var(--df-shadow-2) !important; --cr-elevation-4: var(--df-shadow-2) !important;
+  --cr-elevation-5: var(--df-shadow-3) !important;
+  --cr-primary-text-color: var(--df-text) !important; --cr-secondary-text-color: var(--df-muted) !important;
+  --cr-title-text-color: var(--df-text) !important; --cr-link-color: var(--df-accent-text) !important;
+  --cr-form-field-label-color: var(--df-muted) !important;
+  --cr-separator-color: var(--df-line) !important; --cr-hairline: 1px solid var(--df-line) !important;
+  --cr-scrollable-border-color: var(--df-line) !important; --separator-color: var(--df-line) !important;
+  --cr-hover-background-color: var(--df-hover) !important; --cr-active-background-color: var(--df-press) !important;
+  --cr-hover-on-subtle-background-color: var(--df-hover) !important;
+  --cr-active-neutral-on-subtle-background-color: var(--df-press) !important;
+  --cr-hover-on-prominent-background-color: rgba(255,255,255,.12) !important;
+  --cr-focus-outline-color: var(--df-accent) !important; --cr-checked-color: var(--df-accent) !important;
+  --cr-focused-item-color: var(--df-hover) !important; --highlight-color: var(--df-soft) !important;
+  --cr-menu-background-color: var(--df-raised) !important; --cr-menu-background-focus-color: var(--df-hover) !important;
+  --cr-menu-background-sheen: transparent !important; --cr-menu-shadow: var(--df-shadow-2) !important;
+  --cr-dialog-background-color: var(--df-raised) !important; --cr-dialog-border-radius: 20px !important;
+  --cr-button-height: 38px !important; --cr-menu-border-radius: 14px !important;
+  --cr-section-min-height: 52px !important; --cr-section-two-line-min-height: 68px !important;
+
+  --cr-fallback-color-primary: var(--df-accent) !important; --cr-fallback-color-on-primary: var(--df-on-accent) !important;
+  --cr-fallback-color-outline: var(--df-muted) !important; --cr-fallback-color-neutral-outline: var(--df-line-strong) !important;
+  --cr-fallback-color-tonal-outline: var(--df-line-strong) !important; --cr-fallback-color-divider: var(--df-line) !important;
+  --cr-fallback-color-primary-container: var(--df-soft) !important; --cr-fallback-color-on-primary-container: var(--df-on-soft) !important;
+  --cr-fallback-color-secondary-container: var(--df-soft) !important; --cr-fallback-color-on-secondary-container: var(--df-on-soft) !important;
+  --cr-fallback-color-tonal-container: var(--df-soft) !important; --cr-fallback-color-on-tonal-container: var(--df-on-soft) !important;
+  --cr-fallback-color-neutral-container: var(--df-sunken) !important; --cr-fallback-color-base-container: var(--df-sunken) !important;
+  --cr-fallback-color-surface: var(--df-card) !important; --cr-fallback-color-surface1: var(--df-sunken) !important;
+  --cr-fallback-color-surface2: var(--df-sunken) !important; --cr-fallback-color-surface3: var(--df-sunken) !important;
+  --cr-fallback-color-surface4: var(--df-field) !important; --cr-fallback-color-surface5: var(--df-field) !important;
+  --cr-fallback-color-surface-variant: var(--df-line-strong) !important; --cr-fallback-color-on-surface: var(--df-text) !important;
+  --cr-fallback-color-on-surface-variant: var(--df-muted) !important; --cr-fallback-color-on-surface-subtle: var(--df-muted) !important;
+  --cr-fallback-color-error: var(--df-bad) !important; --error-color: var(--df-bad) !important; --warning-color: var(--df-warn) !important;
+
+  --color-primary-foreground: var(--df-text) !important; --color-secondary-foreground: var(--df-muted) !important;
+  --color-link-foreground-default: var(--df-accent-text) !important;
+  --color-button-background-prominent: var(--df-grad) !important; --color-button-foreground-prominent: #ffffff !important;
+  --color-button-background-tonal: var(--df-soft) !important; --color-button-foreground-tonal: var(--df-on-soft) !important;
+  --color-button-border: var(--df-line-strong) !important; --color-button-foreground: var(--df-accent-text) !important;
+  --color-checkbox-foreground-checked: var(--df-accent) !important; --color-checkbox-foreground-unchecked: var(--df-muted) !important;
+  --color-checkbox-check: var(--df-on-accent) !important;
+  --color-radio-button-foreground-checked: var(--df-accent) !important; --color-radio-button-foreground-unchecked: var(--df-muted) !important;
+  --color-chip-border: var(--df-line-strong) !important; --color-chip-foreground: var(--df-text) !important;
+  --color-chip-icon: var(--df-accent-text) !important; --color-chip-background-selected: var(--df-soft) !important;
+  --color-chip-foreground-selected: var(--df-on-soft) !important; --color-chip-icon-selected: var(--df-on-soft) !important;
+  --color-combobox-container-outline: var(--df-line-strong) !important; --color-comboxbox-ink-drop-hovered: var(--df-hover) !important;
+  --color-focusable-border-unfocused: var(--df-line-strong) !important;
+  --color-menu-background: var(--df-raised) !important; --color-menu-item-foreground: var(--df-text) !important;
+  --color-menu-separator: var(--df-line) !important; --color-menu-icon: var(--df-accent-text) !important;
+  --color-textfield-filled-background: var(--df-field) !important; --color-textfield-filled-underline: var(--df-line-strong) !important;
+  --color-textfield-filled-underline-focused: var(--df-accent) !important; --color-textfield-filled-error: var(--df-bad) !important;
+  --color-textfield-foreground-label: var(--df-muted) !important; --color-textfield-foreground-icon: var(--df-muted) !important;
+  --color-textfield-foreground-placeholder: var(--df-muted) !important; --color-side-panel-textfield-border: var(--df-line-strong) !important;
+  --color-toggle-button-track-on: var(--df-grad) !important; --color-toggle-button-thumb-on: #ffffff !important;
+  --color-toggle-button-thumb-on-hover: #ffffff !important; --color-toggle-button-track-off: var(--df-sunken) !important;
+  --color-toggle-button-thumb-off: var(--df-muted) !important; --color-toggle-button-track-on-disabled: var(--df-locked) !important;
+  --color-toggle-button-thumb-on-disabled: var(--df-card) !important;
+  --color-segmented-button-border: var(--df-line-strong) !important; --color-segmented-button-checked: var(--df-soft) !important;
+  --color-segmented-button-foreground-checked: var(--df-on-soft) !important; --color-segmented-button-foreground-unchecked: var(--df-text) !important;
+  --color-segmented-button-hover: var(--df-hover) !important; --color-segmented-button-ripple: var(--df-press) !important;
+  --color-toast-background: #131c3f !important; --color-toast-foreground: #eef1ff !important; --color-toast-button: #b7c6ff !important;
+  --color-toolbar-search-field-background: var(--df-field) !important; --color-toolbar-search-field-background-hover: var(--df-hover) !important;
+  --color-toolbar-search-field-foreground: var(--df-text) !important; --color-toolbar-search-field-text-color: var(--df-text) !important;
+  --color-toolbar-search-field-foreground-placeholder: var(--df-muted) !important; --color-toolbar-search-field-icon: var(--df-accent-text) !important;
+  --color-slider-active: var(--df-accent) !important; --color-slider-active-container: var(--df-soft) !important;
+  --color-slider-active-ripple: var(--df-press) !important;
+  --color-tab-nav-item-selected: var(--df-accent-text) !important; --cr-tabs-selected-color: var(--df-accent-text) !important;
+  --color-webui-page-background: var(--df-window) !important; --color-webui-card-background: var(--df-card) !important;
+  --color-webui-dialog-background: var(--df-raised) !important; --color-webui-dialog-container-background: var(--df-sunken) !important;
+  --color-settings-webui-page-background: var(--df-window) !important; --color-settings-section-background: var(--df-card) !important;
+  --color-settings-columned-section-background: var(--df-sunken) !important; --color-settings-info-card-background: var(--df-sunken) !important;
+  --color-settings-title-text: var(--df-text) !important; --color-settings-columned-section-description-header: var(--df-text) !important;
+  --color-settings-row-background-hovered: var(--df-hover) !important; --color-settings-row-background-active: var(--df-press) !important;
+  --color-settings-radio-card-selected: var(--df-soft) !important;
+  --color-nav-menu-item: var(--df-text) !important; --color-nav-menu-item-selected: #ffffff !important;
+  --color-nav-menu-item-background-hover: var(--df-hover) !important; --color-nav-menu-item-background-selected: var(--df-grad) !important;
+  --color-settings-nav-menu-item-foreground: var(--df-text) !important; --color-settings-nav-menu-item-icon: var(--df-accent-text) !important;
+  --color-settings-nav-menu-item-foreground-selected: #ffffff !important; --color-settings-nav-menu-item-background: var(--df-grad) !important;
+  --color-bookmark-manager-item-background-selected: var(--df-soft) !important; --color-bookmark-manager-item-text: var(--df-muted) !important;
+  --color-bookmark-manager-item-title: var(--df-text) !important; --color-bookmark-manager-item-outline: var(--df-accent) !important;
+  --color-download-manager-item-background: var(--df-card) !important; --color-download-manager-item-background-inactive: var(--df-sunken) !important;
+  --color-download-manager-item-error: var(--df-bad) !important; --color-download-manager-item-inactive: var(--df-muted) !important;
+  --color-download-manager-progress: var(--df-accent) !important; --color-extension-manager-highlight-text: var(--df-accent-text) !important;
+  --color-history-page-separator: var(--df-line) !important; --color-history-page-text: var(--df-text) !important;
+  --color-history-page-bookmark-star: var(--df-accent) !important; --color-list-item-url-favicon-background: var(--df-sunken) !important;
+  --color-side-panel-content-background: var(--df-window) !important; --color-side-panel-card-background: var(--df-card) !important;
+  --color-side-panel-divider: var(--df-line) !important;
+  --color-tab-search-background: var(--df-window) !important; --color-tab-search-divider: var(--df-line) !important;
+  --color-tab-search-primary-foreground: var(--df-text) !important; --color-tab-search-secondary-foreground: var(--df-muted) !important;
+  --color-tab-search-selected: var(--df-accent) !important; --color-tab-search-scrollbar-thumb: var(--df-line-strong) !important;
+  --color-sys-surface: var(--df-card) !important; --color-sys-surface1: var(--df-sunken) !important; --color-sys-surface2: var(--df-sunken) !important;
+  --color-sys-surface3: var(--df-sunken) !important; --color-sys-surface4: var(--df-field) !important; --color-sys-surface5: var(--df-field) !important;
+  --color-sys-base-container: var(--df-sunken) !important; --color-sys-base-container-elevated: var(--df-raised) !important;
+  --color-sys-on-surface: var(--df-text) !important; --color-sys-on-surface-subtle: var(--df-muted) !important;
+  --color-sys-on-surface-variant: var(--df-muted) !important; --color-sys-primary: var(--df-accent) !important;
+  --color-sys-on-primary: var(--df-on-accent) !important; --color-sys-divider: var(--df-line) !important;
+  --color-sys-primary-container: var(--df-soft) !important; --color-sys-on-primary-container: var(--df-on-soft) !important;
+  --color-sys-tonal-container: var(--df-soft) !important; --color-sys-on-tonal-container: var(--df-on-soft) !important;
+  --color-sys-tonal-outline: var(--df-line-strong) !important; --color-sys-neutral-outline: var(--df-line-strong) !important;
+  --color-sys-neutral-container: var(--df-sunken) !important; --color-sys-error: var(--df-bad) !important;
+  --color-sys-state-focus-ring: var(--df-accent) !important; --color-sys-state-hover: var(--df-hover) !important;
+  --color-sys-state-hover-on-subtle: var(--df-hover) !important; --color-sys-state-pressed: var(--df-press) !important;
+  --color-sys-state-hover-on-prominent: rgba(255,255,255,.12) !important;
+  --color-sys-state-ripple-neutral-on-subtle: var(--df-press) !important; --color-sys-state-ripple-primary: rgba(255,255,255,.25) !important;
+  accent-color: #4a5df0; scrollbar-color: var(--df-line-strong) transparent;
+}
+html, html[webui-refresh-2026] {
+  background-color: var(--df-window) !important; color: var(--df-text);
+  background-image: radial-gradient(circle at 100% 0, transparent 210px, var(--df-ring) 211px, var(--df-ring) 270px, transparent 271px),
+    radial-gradient(circle at 0 100%, transparent 250px, var(--df-ring) 251px, var(--df-ring) 320px, transparent 321px) !important;
+  background-attachment: fixed !important; background-repeat: no-repeat !important;
+}
+::selection { background: rgba(93,107,240,.32); }

@@ -14,7 +14,8 @@ What it promises:
     engine is tried as normal), and so is a layer or uBlock Origin that closed an engine that runs. When DadsFam's
     stop list names the engine in use, the confirmed folder is used again if it has the engine wanted. Folders that
     are neither in use, nor confirmed, nor open are tidied away;
-  - if the layer's words are what stops a new engine, it goes in with the engine's own words ("plain"): a security
+  - if the layer's words are what stops a new engine, it goes in with the engine's own words ("plain"), or with
+    its own pages ("words") if only DadsFam's look on them is: a security
     update never waits for DadsFam. If a new uBlock Origin is what doesn't work, it is held back and the one before it
     is used: a uBlock Origin problem never stops an engine update either;
   - nothing that was downloaded is ever handled by the administrator.
@@ -340,6 +341,10 @@ class Updater:
                 util.log(f"the words couldn't be put in ({e}); trying with the engine's own")
                 why = f"the words couldn't be put in: {e}"
                 continue
+            except lay.PagesFailed as e:
+                util.log(f"DadsFam's look couldn't be put on the engine's pages ({e}); trying with the engine's own")
+                why = f"the look couldn't be put on the engine's pages: {e}"
+                continue
             except lay.UblockFailed as e:
                 lay.restore_originals(folder)
                 return False, f"uBlock Origin couldn't be put in ({e})", "ublock"
@@ -358,6 +363,8 @@ class Updater:
                 return True, level, None
             why = msg
             lay.restore_originals(folder)
+            if msg.startswith(selftest.PAGES):
+                continue                         # only its pages don't work with our look: it gets its own pages back
             if msg.startswith(selftest.LAYER):
                 return False, why, "layer"   # the engine ran and showed its page, so our words aren't in the way
             if msg.startswith(selftest.ADMIN):

@@ -1,0 +1,175 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+/* Pieces for one part of a page each: a "part" piece is found by the part's own name, a "with" piece by a text that
+ * its styles contain, a "sheet" piece by a text in a style file of its own. Read by app/dadsfam_meerkat/pages.py. */
+
+/*@ part cr-toolbar */
+:host { padding: 12px 12px 0; height: var(--cr-toolbar-height); position: relative; z-index: 3; }
+#leftSpacer { height: 48px; min-width: 0; background: var(--df-strip); border-radius: 14px; color: #eef1ff; box-shadow: var(--df-shadow-1);
+  width: fit-content; padding-inline-end: 8px; }
+:host(:not([narrow])) #leftSpacer { padding-inline-start: 14px; width: calc(var(--cr-toolbar-left-spacer-width, 256px) - 12px); }
+#leftSpacer h1 { color: #eef1ff; font-size: 17px; font-weight: 600; letter-spacing: 0; margin-inline-start: 0; }
+#leftSpacer picture { line-height: 0; }
+:host(:not([narrow])) #leftSpacer picture { margin-inline-end: 12px; }
+#leftSpacer #product-logo { content: url(chrome://theme/current-channel-logo@2x); }
+#leftSpacer cr-icon-button { --cr-icon-button-fill-color: #eef1ff; --cr-icon-button-hover-background-color: rgba(255,255,255,.14); }
+@media (forced-colors: active) { #leftSpacer { border: 1px solid CanvasText; } #leftSpacer h1 { color: CanvasText; } }
+
+/*@ part cr-toolbar-search-field */
+#prompt, #searchTerm, input { font-size: 14px; font-weight: 400; }
+:host(:not([narrow])) { height: 44px; padding: 0 10px; background: none; }
+:host(:not([narrow])) #background { background: var(--df-field); box-shadow: inset 0 0 0 1px var(--df-line-strong); }
+:host([search-focused_]:not([narrow])) { outline-offset: 0; box-shadow: 0 0 0 5px var(--df-hover); }
+#prompt { color: var(--df-muted); }
+input { color: var(--df-text); }
+cr-icon-button { --cr-icon-button-fill-color: var(--df-accent-text); }
+
+/*@ part cr-button */
+:host { font-weight: 600; padding: 8px 18px; }
+:host(:hover:not([disabled])) { border-color: var(--df-accent); }
+:host(.action-button:not([disabled])) { box-shadow: 0 2px 8px rgba(74,78,240,.28); }
+:host(.action-button:hover:not([disabled])) { background: var(--df-grad-hover); }
+
+/*@ part cr-action-menu */
+:host dialog { border-radius: 14px; border: 1px solid var(--df-line); box-shadow: var(--df-shadow-2); min-width: 180px; color: var(--df-text); }
+.item-wrapper { padding: 6px; }
+:host ::slotted(.dropdown-item) { border-radius: 9px; min-height: 38px; padding: 8px 14px; }
+:host ::slotted(.dropdown-item:hover:not([disabled])) { background-color: var(--df-hover); }
+
+/*@ part cr-dialog */
+dialog { border: 1px solid var(--df-line); box-shadow: var(--df-shadow-3); background-image: none; color: var(--df-text); }
+dialog::backdrop { background-color: rgba(9,14,34,.55); }
+:host ::slotted([slot=title]) { font-size: 18px; font-weight: 600; line-height: 1.3; }
+:host { --cr-dialog-title-slot-padding-start: 24px; --cr-dialog-title-slot-padding-end: 24px; --cr-dialog-body-padding-horizontal: 24px;
+  --cr-dialog-button-container-padding-horizontal: 20px; }
+
+/*@ part cr-input cr-textarea */
+#input-container { border-radius: 12px; border: 1px solid var(--df-line-strong); }
+:host([focused_]) #input-container { border-color: var(--df-accent); box-shadow: 0 0 0 3px var(--df-hover); }
+:host([invalid]) #input-container { border-color: var(--df-bad); }
+#underline, #underline-base { display: none; }
+
+/*@ part cr-toggle */
+:host { --cr-toggle-bar-width: 40px; --cr-toggle-knob-diameter: 14px; }
+#bar { height: 24px; left: 0; background: var(--cr-toggle-unchecked-bar-color); }
+:host([checked]) { --cr-toggle-knob-diameter: 18px; --cr-toggle-bar-border-color: transparent; }
+:host([checked]) #bar { background: var(--cr-toggle-checked-bar-color); }
+
+/*@ part cr-checkbox */
+#checkbox { border-radius: 5px; }
+:host { --cr-checkbox-size: 18px; }
+
+/*@ part cr-toast */
+:host { border-radius: 14px; box-shadow: var(--df-shadow-3); }
+
+/*@ part cr-tooltip */
+#tooltip { border-radius: 8px; background-color: #131c3f; color: #eef1ff; font-size: 12px; line-height: 1.35; }
+
+/*@ part cr-tabs */
+.tab { font-weight: 600; }
+
+/*@ part cr-link-row */
+:host { --cr-link-row-start-icon-color: var(--df-accent-text); }
+
+/*@ part managed-footnote */
+cr-icon { --iron-icon-fill-color: var(--df-accent-text); }
+
+/*@ with .md-select{--md-arrow-width */
+.md-select { border-radius: 12px; height: 40px; font-size: 13px; background-color: var(--df-field); color: var(--df-text);
+  --md-select-option-bg-color: var(--df-raised); --md-select-side-padding: 14px; --md-arrow-width: 9px; }
+.md-select:hover { background-color: var(--df-field); border-color: var(--df-accent); }
+.md-select:focus { outline-offset: 0; border-color: transparent; }
+
+/*@ with .cr-nav-menu-item{--cr-nav-menu-item-color */
+.cr-nav-menu-item { --cr-nav-menu-item-color: var(--df-text); --cr-nav-menu-item-color-selected: #ffffff;
+  --cr-nav-menu-item-background-color-hover: var(--df-hover); --cr-nav-menu-item-background-color-selected: var(--df-grad);
+  --cr-nav-menu-item-icon-color: var(--df-accent-text); --cr-nav-menu-item-icon-color-hover: var(--df-accent-text);
+  --cr-nav-menu-item-icon-color-selected: #3b4fe0;
+  --iron-icon-height: 18px; --iron-icon-width: 18px;
+  border-radius: 12px; margin-inline: 0; margin-block: 2px; min-height: 44px; padding: 6px 12px 6px 8px; line-height: 1.3; }
+.cr-nav-menu-item[selected] { box-shadow: 0 3px 10px rgba(74,78,240,.30); font-weight: 600; }
+.cr-nav-menu-item > cr-icon { width: 18px; height: 18px; padding: 6px; border-radius: 50%; background: var(--df-tile); margin-inline-end: 12px; }
+.cr-nav-menu-item[selected] > cr-icon { background: #ffffff; }
+.cr-nav-menu-item:focus { outline: none; }
+.cr-nav-menu-item:focus-visible { outline: 2px solid var(--df-accent); outline-offset: 2px; }
+.cr-nav-menu-item .cr-icon { background-color: currentColor; }
+
+/*@ part settings-section */
+#header .title { font-size: 20px; font-weight: 650; letter-spacing: 0; margin-top: 24px; margin-bottom: 10px; }
+
+/*@ part settings-subpage */
+:host(:not(.multi-card)) { border-radius: 16px; margin-top: 16px; margin-bottom: 40px; min-height: 0; padding-bottom: 20px; }
+
+/*@ part settings-ui */
+#left settings-menu { box-sizing: border-box; margin: 12px 0 12px 12px; width: calc(var(--settings-menu-width) - 12px); max-height: calc(100% - 24px); }
+
+/*@ part settings-menu */
+:host { background: var(--df-card); border-radius: 16px; box-shadow: var(--cr-card-shadow); padding: 8px; }
+.menu-separator { border-bottom: 1px solid var(--df-line); }
+
+/*@ part history-side-bar extensions-sidebar */
+:host { box-sizing: border-box; margin: 12px 0 12px 12px; width: 244px; height: auto; max-height: calc(100% - 24px);
+  background: var(--df-card); border-radius: 16px; box-shadow: var(--cr-card-shadow); padding: 8px; }
+cr-menu-selector, #sectionMenu { padding-top: 0; }
+
+/*@ part password-manager-side-bar */
+cr-menu-selector { margin: 12px 0 12px 12px; width: 244px; height: auto; background: var(--df-card); border-radius: 16px;
+  box-shadow: var(--cr-card-shadow); padding: 8px; }
+
+/*@ part bookmarks-app */
+#sidebar { box-sizing: border-box; margin: 12px 0 12px 12px; background: var(--df-card); border-radius: 16px; box-shadow: var(--cr-card-shadow); overflow: hidden; }
+
+/*@ part bookmarks-list */
+:host { padding-top: 12px; }
+
+/*@ part extensions-item */
+#card { overflow: hidden; height: calc(var(--extensions-card-height) + 22px); }
+#name { font-weight: 600; }
+#button-strip { border-top: 1px solid var(--df-line); }
+
+/*@ part extensions-toolbar */
+#devDrawer { background: var(--df-card); border-bottom-color: var(--df-line); }
+
+/*@ part downloads-item */
+#content:not(.is-active) { background-color: var(--df-sunken); border: 1px solid var(--df-line); }
+
+/*@ part bookmarks-folder-node */
+.cr-nav-menu-item { margin-inline: 8px; padding: 0; min-height: 42px; color: var(--df-text); --iron-icon-fill-color: var(--df-accent-text); }
+.cr-nav-menu-item .folder-icon { background-color: var(--df-accent-text); }
+.cr-nav-menu-item[selected], .cr-nav-menu-item.drag-on { color: #ffffff; background: var(--df-grad); --iron-icon-fill-color: #ffffff; }
+.cr-nav-menu-item[selected] .folder-icon, .cr-nav-menu-item.drag-on .folder-icon { background-color: #ffffff; --iron-icon-fill-color: #ffffff; }
+.cr-nav-menu-item[selected] #arrow, .cr-nav-menu-item.drag-on #arrow { --cr-icon-button-fill-color: #ffffff; }
+
+/*@ part passwords-section settings-section checkup-section */
+.page-title { font-size: 20px; font-weight: 650; }
+
+/*@ part extensions-item-list */
+.section-header { font-size: 18px; font-weight: 650; }
+
+/*@ with .cr-scrollable-top-shadow{ */
+.cr-scrollable-top-shadow { box-shadow: none; border-bottom: 1px solid var(--df-line); height: 0; }
+
+/*@ part extensions-detail-view */
+#enable-section .enabled-text { color: var(--df-accent-text); }
+.page-container .page-content { border-radius: 16px; margin-top: 16px; }
+.message-container { background-color: var(--df-sunken); }
+
+/*@ part tab-search-item */
+:host([aria-selected=true]), :host(:hover), :host(:focus) { --color-tab-search-secondary-foreground: var(--df-text); }
+
+/*@ with #flagsTemplate */
+:host { --primary-color: var(--df-text); --secondary-color: var(--df-muted); --link-color: var(--df-accent-text); --separator-color: var(--df-line);
+  --interactive-color: var(--df-accent-text); --warning-color: var(--df-bad); --toolbar-color: transparent; --input-background: var(--df-field);
+  --focus-shadow-color: var(--df-accent); background: none; }
+#flagsTemplate { background: var(--df-card); border-radius: 16px; box-shadow: var(--cr-card-shadow); margin-top: 16px; margin-bottom: 40px; }
+#header { box-shadow: none; border-bottom: 1px solid var(--df-line); }
+#search { border-radius: 22px; border-color: var(--df-line-strong); }
+
+/*@ with .experiment-actions */
+select { background: var(--df-field); color: var(--df-text); border: 1px solid var(--df-line-strong); border-radius: 12px; padding: 8px 12px; }
+
+/*@ sheet #logo */
+body { font-size: 14px; }
+html { --google-grey-900: #0b0f1e; }
+@media (prefers-color-scheme: light) { body { background-color: #eef1f8; color: #161d33; } }
+@media (prefers-color-scheme: dark) { body { background-color: #0b0f1e; color: #e8ecfa; } }

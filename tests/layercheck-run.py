@@ -37,7 +37,7 @@ def main(argv):
     notes = []
     t = time.monotonic()
     ok, words = layercheck.check(exe, ext, {"meerkat": ids["meerkat"], "look": ids["look"]}, policies,
-                                 first_prefs=f"{root}/first-preferences.json", extra=extra, probe=notes.append)
+                                 first_prefs=f"{root}/first-preferences.json", extra=extra, probe=notes.append, pages=True)
     print(json.dumps({"ok": ok, "words": words, "seconds": round(time.monotonic() - t, 1),
                       "notes": notes}, indent=1, default=str)[:3000])
     return 0 if ok else 1

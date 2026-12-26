@@ -9,18 +9,19 @@ engine brought them, in ENGINE/.dadsfam-original (hard links: they take no extra
 them), so the layer can be put on again later, for example after a DadsFam update, without downloading the engine again.
 The program file itself is not kept twice: its few changed names can be put back exactly (brand.set_paths).
 
-Levels: "full" is everything; "plain" leaves the engine's own words and pictures. Plain is only used when the full
-layer stops a new engine from starting: a security update never waits for DadsFam's words."""
+Levels: "full" is everything; "words" leaves the engine's own pages (settings, history and so on) without DadsFam's
+look; "plain" leaves the engine's own words and pictures too. The lower ones are only used when the one above stops a
+new engine from working: a security update never waits for DadsFam's words or look."""
 import os
 import shutil
 import sys
 
-from . import brand, ublock, util
+from . import brand, pages, ublock, util
 
 INFO = "meerkat-engine.json"
 INITIAL = "initial_preferences"
 ORIGINAL = ".dadsfam-original"
-LEVELS = ("full", "plain")
+LEVELS = ("full", "words", "plain")
 
 
 class Layer:
@@ -50,8 +51,8 @@ class Layer:
 
 
 def changed_files(engine, platform):
-    """The engine's files that the layer replaces (words and pictures). The program file is put right in place."""
-    return brand.word_files(engine) + brand.picture_files(engine)
+    """The engine's files that the layer replaces (words, pictures and pages). The program file is put right in place."""
+    return brand.word_files(engine) + brand.picture_files(engine) + pages.page_files(engine)
 
 
 def _link(src, dst):
@@ -77,12 +78,14 @@ def clone(src, dst):
     The files the layer replaces are copied from src/.dadsfam-original, never linked: a running browser holds its
     language and picture packs open for as long as it runs, and on Windows a file that is open can't be replaced, not
     even through another of its names (a hard link). A copy is a file of the new folder's own, which nothing holds open.
-    The layer replaces most of them anyway. Everything else is a hard link (it takes no room). A folder that can't be
+    The layer replaces most of them anyway. (An engine folder made by a DadsFam Meerkat that changed fewer files has some
+    of them only in its own place: those are as the engine brought them, and are copied too.) Everything else is a hard link (it takes no room). A folder that can't be
     made completely is removed again."""
     tmp = dst + ".making"
     if os.path.exists(tmp):
         remove(tmp)
     keep = os.path.join(src, ORIGINAL)
+    mine = {os.path.normpath(rel) for rel in changed_files(src, None)}
     try:
         for top, dirs, files in os.walk(src):
             rel = os.path.relpath(top, src)
@@ -99,6 +102,8 @@ def clone(src, dst):
                     os.symlink(os.readlink(s), d)
                 elif not inside_keep and os.path.isfile(original):
                     shutil.copy2(original, d)
+                elif not inside_keep and os.path.normpath(os.path.join(rel, f)) in mine:
+                    shutil.copy2(s, d)
                 else:
                     _link(s, d)
     except BaseException:
@@ -145,6 +150,10 @@ class WordsFailed(Exception):
     """The words or pictures couldn't be put in; the engine can still be used with its own ("plain")."""
 
 
+class PagesFailed(Exception):
+    """The look couldn't be put on the engine's pages; they can still be used as they are ("words")."""
+
+
 class PolicyPlaceFailed(Exception):
     """Our policy place couldn't be put in: this engine can't be used."""
 
@@ -155,12 +164,12 @@ class UblockFailed(Exception):
 
 def apply(engine, platform, layer, level, ubo_package, facts, out=print):
     """Puts the layer on an engine folder that is ours alone (fresh from its archive, or made by clone()). The words and
-    pictures may be left out (level "plain") but never our policy place: without it DadsFam's safety settings would be
+    pictures may be left out (levels "words" and "plain") but never our policy place: without it DadsFam's safety settings would be
     missing, so PolicyPlaceFailed stops the engine from being used at all."""
     if level not in LEVELS:
         raise ValueError(f"no such level: {level}")
     keep_originals(engine, platform)
-    if level == "full":
+    if level != "plain":
         try:
             english = util.read_json(os.path.join(layer.folder, "brand", "names-en.json"))
             brand.brand_words(engine, os.path.join(layer.folder, "brand", "strings.map"), out, english)
@@ -168,6 +177,12 @@ def apply(engine, platform, layer, level, ubo_package, facts, out=print):
         except Exception as e:  # noqa: BLE001 - whatever it is, the engine's own words are the way out
             restore_originals(engine)
             raise WordsFailed(f"{type(e).__name__}: {e}") from None
+    if level == "full":
+        try:
+            pages.dress(engine, os.path.join(layer.folder, pages.FOLDER), out)
+        except Exception as e:  # noqa: BLE001 - whatever it is, the engine's own pages are the way out
+            restore_originals(engine)
+            raise PagesFailed(f"{type(e).__name__}: {e}") from None
     try:
         brand.set_paths(engine, platform, True, out)
     except ValueError as e:

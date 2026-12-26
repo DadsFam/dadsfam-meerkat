@@ -47,7 +47,7 @@ sys.path.insert(0, os.path.join(ROOT, "app"))
 
 import kinds  # noqa: E402
 import meerkat  # noqa: E402
-from dadsfam_meerkat import brand, crx3, layer, ublock  # noqa: E402
+from dadsfam_meerkat import brand, crx3, layer, pages, ublock  # noqa: E402
 
 UBO_ID = ublock.UBO_ID
 LAYER = os.path.join(ROOT, "layer")
@@ -169,6 +169,8 @@ def make_layer(out, ubo_crx, keys=None, ext_version=None, date=None, engine=None
             write(os.path.join(out, "brand", "names-en.json"), json.dumps(english, indent=1, ensure_ascii=False) + "\n")
             say(f"English texts of {len(english)} named texts kept for engines without names")
         shutil.copytree(png_dir, os.path.join(out, "pictures"))
+        pages.Look(os.path.join(LAYER, "pages"))              # stops here if a style can't be put into a page
+        shutil.copytree(os.path.join(LAYER, "pages"), os.path.join(out, "pages"))
         shutil.copyfile(os.path.join(svg_dir, "logo.svg"), os.path.join(out, "pictures", "logo.svg"))
         for level in ("managed", "recommended"):
             text = fill(read(os.path.join(LAYER, "policies", level, "dadsfam-meerkat.json")), values)

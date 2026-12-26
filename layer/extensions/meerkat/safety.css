@@ -23,12 +23,12 @@ h1 { font-size: 34px; line-height: 1.2; font-weight: 650; letter-spacing: -.01em
 .words strong { font-weight: 650; }
 .words span { color: var(--muted); font-size: 14.5px; max-width: 70ch; }
 .chip { flex: none; padding: 4px 12px; border-radius: 99px; font-size: 13.5px; font-weight: 650; color: var(--muted); background: var(--sunk); white-space: nowrap; }
-[data-state="good"] .chip { color: var(--good); background: color-mix(in srgb, var(--good) 13%, transparent); }
-[data-state="warn"] .chip { color: var(--warn); background: color-mix(in srgb, var(--warn) 13%, transparent); }
-[data-state="bad"] .chip { color: var(--bad); background: color-mix(in srgb, var(--bad) 13%, transparent); }
-[data-state="good"] .icon { color: var(--good); background: color-mix(in srgb, var(--good) 13%, transparent); }
-[data-state="warn"] .icon { color: var(--warn); background: color-mix(in srgb, var(--warn) 13%, transparent); }
-[data-state="bad"] .icon { color: var(--bad); background: color-mix(in srgb, var(--bad) 13%, transparent); }
+[data-state="good"] .chip { color: var(--good); background: color-mix(in srgb, var(--good) 9%, transparent); }
+[data-state="warn"] .chip { color: var(--warn); background: color-mix(in srgb, var(--warn) 9%, transparent); }
+[data-state="bad"] .chip { color: var(--bad); background: color-mix(in srgb, var(--bad) 9%, transparent); }
+[data-state="good"] .icon { color: var(--good); background: color-mix(in srgb, var(--good) 9%, transparent); }
+[data-state="warn"] .icon { color: var(--warn); background: color-mix(in srgb, var(--warn) 9%, transparent); }
+[data-state="bad"] .icon { color: var(--bad); background: color-mix(in srgb, var(--bad) 9%, transparent); }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
 #open-extensions { margin-top: 6px; margin-inline-start: -14px; justify-self: start; }
 #open-extensions .glyph { color: inherit; }
