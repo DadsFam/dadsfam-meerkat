@@ -165,7 +165,7 @@ cr-menu-selector { margin: 12px 0 12px 12px; width: 244px; height: auto; backgro
 #header { box-shadow: none; border-bottom: 1px solid var(--df-line); }
 #search { border-radius: 22px; border-color: var(--df-line-strong); }
 
-/*@ with .experiment-actions */
+/*@ with .experiment-name{ */
 select { background: var(--df-field); color: var(--df-text); border: 1px solid var(--df-line-strong); border-radius: 12px; padding: 8px 12px; }
 
 /*@ sheet #logo */

@@ -60,6 +60,13 @@ for arg in "$@"; do
   fi
 done
 
+# An older AMD graphics card on Wayland: the engine's graphics process would crash three times before the window comes
+# (14 seconds), so Mesa is asked for plain buffers. See app/dadsfam_meerkat/graphics.py; other computers skip this.
+if [ -n "${WAYLAND_DISPLAY:-}" ] && grep -qsx 0x1002 /sys/class/drm/renderD*/device/vendor; then
+  plain=$(python3 -I "$LIB/app/dadsfam_meerkat/graphics.py" 2>/dev/null)
+  [ "$plain" != notiling ] || export AMD_DEBUG="${AMD_DEBUG:+$AMD_DEBUG,}notiling"
+fi
+
 # Our desktop file (the window's name on Wayland and X11 is the same), and the way back in when the browser restarts.
 export CHROME_DESKTOP=dadsfam-meerkat.desktop
 export CHROME_WRAPPER=/usr/bin/dadsfam-meerkat
