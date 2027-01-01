@@ -105,7 +105,7 @@ fi
 /usr/share/licenses/dadsfam-meerkat/
 
 %changelog
-* Sat Dec 26 2026 DadsFam - 1.2.0-1
+* Fri Jan 01 2027 DadsFam - 1.2.0-1
 - DadsFam's own top bar, address bar and main menu; an engine that doesn't take them is used at once with its own
 
 * Sat Dec 26 2026 DadsFam - 1.1.1-1

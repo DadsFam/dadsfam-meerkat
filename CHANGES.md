@@ -1,6 +1,6 @@
 # What changed in DadsFam Meerkat
 
-## 1.2.0 (26 December 2026)
+## 1.2.0 (1 January 2027)
 
 **The whole top of the window is DadsFam's now**, in light and dark:
 
