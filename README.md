@@ -265,6 +265,8 @@ the container as root (`podman exec -u root`): `tools/build.py` makes a `root` f
 - `tests/top-run.sh OUT` works through the top bar and every line of the main menu in a real window, with a real mouse
   and keyboard. Give it `/opt/dadsfam-meerkat/dadsfam-meerkat --force-device-scale-factor=2` with `SIZE=2880x1800` for a
   sharp screen.
+  It saves a file, and Fedora's "save file" window needs a container of its own kind for that: start one as above, but
+  with `--security-opt label=disable` instead of `--cap-add=NET_ADMIN,NET_RAW`.
 - `tests/shield-run.sh OUT` opens a test page full of known adverts, trackers, social trackers, fingerprinters,
   cryptominers and a scam site, all answered by a test server inside the container. It checks the exact counts, the
   live list, the site switch, a stopped scam page, numbers kept across a restart, uBlock Origin switched off and

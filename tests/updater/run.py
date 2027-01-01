@@ -499,7 +499,9 @@ def t_first_run(tag):
            f"{cur} in {took:.0f} s (download from the local stand-in, unpack, layer, start test); exit {r.returncode}; "
            f"status.json: engine {st.get('engine')}, layer {st.get('layer')}, uBlock {st.get('ublock')}, behind_days "
            f"{st.get('behind_days')}, warn {st.get('warn')}, update {st.get('update')}")
-    want = {"layer", "engine", "engine_date", "newest", "behind_days", "warn", "checked", "ublock", "update", "own_top"}
+    want = {"layer", "engine", "engine_date", "newest", "behind_days", "warn", "checked", "ublock", "update"}
+    if tuple(int(n) for n in str(st.get("layer") or "0").split(".")) >= (1, 2):       # an older one, to be updated, doesn't have it yet
+        want.add("own_top")
     record(f"{DISTRO}: status.json has every field", want <= set(st), f"missing: {sorted(want - set(st)) or 'none'}")
     if cur:
         info = jread(f"{DATA}/engine/meerkat-engine.json", {})

@@ -38,6 +38,14 @@ class Page(http.server.BaseHTTPRequestHandler):
         pass
 
 
+def _has(path, words):
+    try:
+        with open(path, "rb") as f:
+            return words in f.read()
+    except FileNotFoundError:
+        return False
+
+
 def fill(person_env, folder, open_tab, more=()):
     """Starts Edge on folder, fills it the way its own pages do, closes it. Returns what Edge itself says it has."""
     web = http.server.ThreadingHTTPServer(("127.0.0.1", WEB), Page)
@@ -60,11 +68,16 @@ def fill(person_env, folder, open_tab, more=()):
         open_tab(f"http://news.example/{page}", PORT)
     open_tab("https://nothing.invalid/", PORT)
     says += passwords(open_tab)
-    for _ in range(50):                            # Edge writes its history down some ten seconds later
-        with open(f"{folder}/Default/History", "rb") as f:                   # (the database is locked as long as Edge is open)
-            if b"http://news.example/old" in f.read():
-                break
+    # Edge writes its history and its bookmarks down some ten seconds later, each in its own time; closed before
+    # that, it can lose them (the history's database is locked as long as Edge is open)
+    there = {"History": b"http://news.example/old", "Bookmarks": b"https://later.example/"}
+    for _ in range(80):
+        there = {name: words for name, words in there.items() if not _has(f"{folder}/Default/{name}", words)}
+        if not there:
+            break
         time.sleep(0.5)
+    else:
+        says.append(f"Edge didn't write down: {', '.join(there)}")
     subprocess.run(["pkill", "-TERM", "-o", "-f", "^/edge/msedge"])
     p.wait(30)
     time.sleep(1)

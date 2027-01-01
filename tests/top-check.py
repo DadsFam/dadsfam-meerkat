@@ -164,6 +164,11 @@ class Top:
     def at(self, part, seconds=8):
         return until(lambda: part in self.tab()["url"], seconds)
 
+    def arrived(self, seconds=10):
+        """The page in front is there, not only asked for. One that is still coming isn't in the history yet: back then
+        counts from the page before it, on the engine's own bar too."""
+        return until(lambda: self.b.ask(self.worker, "chrome.tabs.query({active: true, lastFocusedWindow: true}).then(t => !t[0].pendingUrl && t[0].status === 'complete')"), seconds)
+
     def tabs(self):
         return self.b.ask(self.worker, "chrome.tabs.query({}).then(t => t.length)")
 
@@ -239,6 +244,7 @@ def the_bar(t):
     words(f"127.0.0.1:{TEST_PORT}/two")
     keys("Return")
     check("an address typed after a click opens with Enter", t.at(page + "two"), t.tab())
+    t.arrived()
     t.click("#back")
     check("back", t.at(page + "one"), t.tab())
     t.click("#forward")
