@@ -6,15 +6,15 @@ taken out, and adds DadsFam's look, plain words, start page, side rail and a Shi
 **Free and open source.** DadsFam's parts are under the Mozilla Public License 2.0. The engine, uBlock Origin and
 the block lists keep their own licences (see `NOTICE.txt`).
 
-Version 1.2.0, for Fedora, Arch and Windows 10 and 11 (64-bit).
+Version 1.2.1, for Fedora, Arch and Windows 10 and 11 (64-bit).
 
 ## Installing
 
 | Computer | File | How |
 |---|---|---|
-| Fedora | `dadsfam-meerkat-1.2.0-1.x86_64.rpm` | `sudo dnf install ./dadsfam-meerkat-1.2.0-1.x86_64.rpm` |
-| Arch | `dadsfam-meerkat-1.2.0-1-x86_64.pkg.tar.zst` | `sudo pacman -U dadsfam-meerkat-1.2.0-1-x86_64.pkg.tar.zst` |
-| Windows 10 and 11 | `DadsFam-Meerkat-Setup-1.2.0.exe` | open it. It installs for you only, without asking for an administrator |
+| Fedora | `dadsfam-meerkat-1.2.1-1.x86_64.rpm` | `sudo dnf install ./dadsfam-meerkat-1.2.1-1.x86_64.rpm` |
+| Arch | `dadsfam-meerkat-1.2.1-1-x86_64.pkg.tar.zst` | `sudo pacman -U dadsfam-meerkat-1.2.1-1-x86_64.pkg.tar.zst` |
+| Windows 10 and 11 | `DadsFam-Meerkat-Setup-1.2.1.exe` | open it. It installs for you only, without asking for an administrator |
 
 `SHA256SUMS` lists every file's checksum. `SHA256SUMS.sig` is DadsFam Meerkat's signature on that list.
 

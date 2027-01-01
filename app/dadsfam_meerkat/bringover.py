@@ -256,12 +256,15 @@ _ADD_BOOKMARKS = """(async lot => {
   return out;
 })(%s)"""
 
+# Returns which ones the engine took. It says so before they are written down (see _written), and what came over is
+# counted afterwards, from what is really there.
 _ADD_PASSWORDS = """(async lot => {
+  const took = [];
   for (const [url, username, password] of lot) try {
-    await new Promise(done => chrome.passwordsPrivate.addPassword(
-      { url, username, password, note: "", useAccountStore: false }, () => done(chrome.runtime.lastError)));
-  } catch (e) { /* counted afterwards, from what is really there */ }
-  return true;
+    took.push(await new Promise(done => chrome.passwordsPrivate.addPassword(
+      { url, username, password, note: "", useAccountStore: false }, () => done(!chrome.runtime.lastError))));
+  } catch (e) { took.push(false); }
+  return took;
 })(%s)"""
 
 
@@ -277,18 +280,39 @@ def _realm(url):
     return url.rstrip("/").lower() + "/"
 
 
-def _saved_logins(profile):
-    """Which names on which sites Meerkat has a password for (their passwords aren't read)."""
+def _saved_logins(profile, running=False):
+    """Which names on which sites Meerkat has a password for (their passwords aren't read). running: the engine is open
+    and keeps the file locked; it is read all the same, which can fail now and then (sqlite3.Error)."""
     path = os.path.join(profile, "Default", "Login Data")
     if not os.path.isfile(path):
         return set()
     from urllib.request import pathname2url
-    db = sqlite3.connect(f"file:{pathname2url(path)}?mode=ro", uri=True, timeout=10)
+    db = sqlite3.connect(f"file:{pathname2url(path)}?mode=ro" + ("&immutable=1" if running else ""), uri=True, timeout=10)
     try:
         return {(_realm(r or ""), u or "") for r, u in
                 db.execute("SELECT signon_realm, username_value FROM logins WHERE blacklisted_by_user = 0")}
     finally:
         db.close()
+
+
+def _written(profile, names, first=20, still=5):
+    """Waits until the running engine has written these (site, name) pairs down. It says "done" when it has only put a
+    password in its queue, and an engine that is closed before its password file is open drops the whole queue: up to
+    1.2.0, passwords that came over without bookmarks were mostly lost that way. False when nothing came for `first`
+    seconds, or nothing more for `still` seconds: the ones that are missing are counted and told."""
+    seen, last = 0, time.monotonic()
+    while True:
+        try:
+            there = len(names & _saved_logins(profile, running=True))
+        except sqlite3.Error:                       # read in the middle of a change
+            there = seen
+        if there == len(names):
+            return True
+        if there > seen:
+            seen, last = there, time.monotonic()
+        if time.monotonic() - last > (still if seen else first):
+            return False
+        time.sleep(0.1)
 
 
 class Job:
@@ -389,9 +413,14 @@ class Job:
                         self.result["bookmarks"][k] += n
             if logins:
                 page = self._open(cdp, "chrome://password-manager/passwords", "typeof chrome.passwordsPrivate?.addPassword == 'function'")
+                took = set()
                 for i in range(0, len(logins), 25):
                     self.say("passwords", "Bringing your passwords…", i, len(logins))
-                    cdp.evaluate(page, _ADD_PASSWORDS % json.dumps([[x["url"], x["username"], x["password"]] for x in logins[i:i + 25]]), 120)
+                    lot = logins[i:i + 25]
+                    ok = cdp.evaluate(page, _ADD_PASSWORDS % json.dumps([[x["url"], x["username"], x["password"]] for x in lot]), 120)
+                    took |= {(_realm(x["url"]), x["username"]) for x, yes in zip(lot, ok) if yes}
+                if not _written(self.p.profile, took):
+                    util.log("bringing over: the engine didn't write every password down in time")
         finally:
             try:
                 cdp.call("Browser.close", timeout=10)   # writes everything down first

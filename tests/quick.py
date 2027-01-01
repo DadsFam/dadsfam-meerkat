@@ -1149,6 +1149,31 @@ def helper_answers_only_what_it_knows():
     assert bringover._read_message(io.BytesIO(struct.pack("=I", 2) + b"{}")) == {}
 
 
+@test
+def passwords_are_waited_for_until_written():
+    """The engine says "done" before a password is in its file, and keeps that file locked."""
+    with tempfile.TemporaryDirectory() as tmp:
+        os.makedirs(os.path.join(tmp, "Default"))
+        want = {(f"https://s{i}.example/", "sam") for i in range(3)}
+        assert bringover._written(tmp, set()) is True                                    # nothing was taken: no wait
+        assert bringover._written(tmp, want, first=0.3, still=0.3) is False              # no file yet
+        db = sqlite3.connect(os.path.join(tmp, "Default", "Login Data"), isolation_level=None, check_same_thread=False)
+        db.execute("PRAGMA locking_mode=EXCLUSIVE")
+        db.execute("CREATE TABLE logins (signon_realm TEXT, username_value TEXT, blacklisted_by_user INTEGER)")
+
+        def engine():
+            for realm, name in sorted(want):
+                time.sleep(0.25)
+                db.execute("INSERT INTO logins VALUES (?, ?, 0)", (realm, name))
+        t = threading.Thread(target=engine)
+        t.start()
+        assert bringover._written(tmp, want, first=5, still=3) is True
+        t.join()
+        assert bringover._written(tmp, want | {("https://never.example/", "sam")}, first=5, still=0.3) is False
+        db.close()
+        assert bringover._saved_logins(tmp) == want
+
+
 # ------------------------------------------------------------------------------------------------ the look on pages
 
 @test

@@ -1,5 +1,11 @@
 # What changed in DadsFam Meerkat
 
+## 1.2.1 (1 January 2027)
+
+- **Fixed: saved passwords that were brought over without bookmarks mostly didn't arrive** (from DadsFam Browser and
+  Microsoft Edge, since 1.1.0). The engine was closed before it had written them down. Meerkat now waits until they are
+  really there. Nothing was lost in the other browser: if some were missing, bring your passwords over once more.
+
 ## 1.2.0 (1 January 2027)
 
 **The whole top of the window is DadsFam's now**, in light and dark:

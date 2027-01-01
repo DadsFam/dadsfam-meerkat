@@ -38,7 +38,7 @@ HOME = "/home/person"
 DATA, PROFILE = f"{HOME}/.local/share/dadsfam-meerkat", f"{HOME}/.config/dadsfam-meerkat"
 OLD = f"{HOME}/.local/share/dadsfam-browser/profile"
 EDGE = f"{HOME}/.var/app/com.microsoft.Edge/config/microsoft-edge" if KIND in ("edge", "portal") else f"{HOME}/.config/made-up/microsoft-edge"
-KEYRING, DARK, EDGY = KIND in ("plain", "edge", "portal", "nokey"), KIND in ("open", "both"), KIND in ("edge", "portal", "both", "nokey")
+KEYRING, DARK, EDGY = KIND in ("plain", "edge", "portal", "nokey"), KIND in ("open", "both"), KIND in ("edge", "portal", "both", "nokey", "pwonly")
 OUT, PORT, DISPLAY, RUN = "/out", 9222, ":77", "/tmp/run-person"
 results = []
 
@@ -253,7 +253,7 @@ def after_checks(got, tabs):
     js("import.html", "document.getElementById('not-now')?.click()")
 
 
-def stored(extra=None):
+def stored(extra=None, old=True):
     """The passwords themselves, to the letter. Without a keyring the engine on Linux locks them with a key that is the
     same everywhere ("v10"), so this test can open them; with a keyring ("v11") it can't, which is the point of it."""
     sys.path.insert(0, "/src/app")
@@ -263,7 +263,7 @@ def stored(extra=None):
     have = {r + " " + u: olddata._unpad(olddata.aes_cbc_decrypt(key, b" " * 16, bytes(p)[3:]), 16).decode("utf-8")
             for r, u, p in db.execute("SELECT signon_realm, username_value, password_value FROM logins")}
     db.close()
-    want = {f"{o}/ {u}": p for o, _, r, u, p in make_old.LOGINS if r is None}
+    want = {f"{o}/ {u}": p for o, _, r, u, p in make_old.LOGINS if r is None} if old else {}
     want.update(extra or {"https://shop.example/ sam@family.example": MINE})
     record("every password is right to the letter, and Meerkat's own was kept", have == want,
            "" if have == want else {k: have.get(k) == want.get(k) for k in {**have, **want}})
@@ -316,6 +316,8 @@ def main_edge():
     record("the page shows what Edge has", says == ["Found in Microsoft Edge", *edge_side.FOUND], says)
     locked = js("import.html", "[document.getElementById('locked-row').hidden, document.getElementById('do-passwords').disabled]")
     record("passwords: " + ("the page says how to take them out with Edge" if KIND == "nokey" else "can come over"), locked == ([False, True] if KIND == "nokey" else [True, False]), locked)
+    if KIND == "pwonly":                            # nothing but the passwords: the engine is then closed soonest
+        js("import.html", "for (const i of ['do-bookmarks', 'do-history']) if (document.getElementById(i).checked) document.getElementById(i).click()")
     picture("2-found")
     record("looking changed nothing in Edge's profile", sums(folder) == before)
     js("import.html", "document.getElementById('go').click()", 5)
@@ -325,6 +327,8 @@ def main_edge():
     picture("4-done")
     want = {"bookmarks": {"added": 4, "already": 0, "bad": 0}, "history": {"added": 3, "already": 0, "sites": 3},
             **({} if KIND == "nokey" else {"passwords": {"added": 3, "already": 0, "windows": 0, "bad": 0}})}
+    if KIND == "pwonly":
+        want = {"passwords": want["passwords"]}
     record("everything came over, and Meerkat opened again", {k: v for k, v in got.items() if k not in ("time", "browser")} == want and got.get("browser") == "Microsoft Edge", got)
     stop()                                          # the one the job opened takes no questions from a test
     start(ENV)
@@ -338,7 +342,7 @@ def main_edge():
     record("no temporary folder left behind", not left, left)
     open_tab("chrome://bookmarks/")
     tree = js("chrome://bookmarks", TREE)
-    right = isinstance(tree, list) and tree[0][1] == edge_side.BAR and tree[1][1] == edge_side.OTHER
+    right = isinstance(tree, list) and [tree[0][1], tree[1][1]] == ([[], []] if KIND == "pwonly" else [edge_side.BAR, edge_side.OTHER])
     record("the bookmarks are right, in their folders and order", right, "" if right else tree)
     open_tab("chrome://password-manager/passwords")
     time.sleep(1)
@@ -358,8 +362,8 @@ def main_edge():
         record("DadsFam Browser afterwards: what Edge brought is kept", more.get("browser") == "DadsFam Browser" and "problem" not in more
                and more.get("passwords") == {"added": 4, "already": 2, "windows": 1, "bad": 0}, more)
     stop()
-    if KIND == "both":
-        stored({f"{u} {n}": p for u, n, p in edge_side.LOGINS})
+    if KIND in ("both", "pwonly"):
+        stored({f"{u} {n}": p for u, n, p in edge_side.LOGINS}, old=KIND == "both")
 
 
 def main():
